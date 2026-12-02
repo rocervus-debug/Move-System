@@ -1,6 +1,6 @@
 # Cobrar y renovar con contexto · Verificación
 
-2026-12-02. Implementación verificada; pendiente autorización para publicar.
+2026-12-02. Implementación verificada; Roy autorizó push y publicación («Sí dale»).
 
 ## Comportamiento
 

@@ -7,7 +7,7 @@
 - [x] Registro manual compara cobertura actual y compra nueva; explica fecha de pago/vencimiento, clases y ausencia de cobro automático. Los campos se bloquean durante el guardado y los resultados tardíos conservan confirmación explícita.
 - [x] Enlaces muestran cobertura, condiciones del paquete y mensualidad existente; la generación permanece pendiente de pago. Un resultado incierto dirige a revisar movimientos antes de crear otro.
 - [x] 155 pruebas automatizadas, sintaxis de cinco módulos/nueve scripts inline, preview390/1440 y revisión independiente ESCUDO/CENTINELA sin hallazgos abiertos. Detalle `specs/2026-12-02_cobros_verificacion.md`.
-- [ ] Publicación pendiente de autorización específica. No hay cambios backend, RLS ni migraciones.
+- [~] Publicación autorizada por Roy («Sí dale»); envío e integración en curso. No hay cambios backend, RLS ni migraciones.
 - Corte anterior Jornada: PR32 integrado en `f2517c7`; publicación verificada en https://myvelum.app/app, ocho archivos idénticos y carga sin errores. Evidencia workspace padre `.context/jornada-recepcion/PUBLICACION.md`.
 
 
