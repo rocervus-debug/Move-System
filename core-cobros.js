@@ -240,7 +240,7 @@ window.CoreCobros = (function core(){
     catalogReturn=null;
     if (saved && current(saved.ctx)) create(saved.name,true,saved.email);
   }
-  async function create(name='',monthly=false,email='',received=null){
+  async function create(name='',monthly=false,email='',received=null,clienteId=null){
     if (!canCreate()) {toast('Se necesita acceso de administración del gimnasio para crear un cobro.','✕');return;}
     const ctx=context();
     const box=openBox('Crear cobro','<p class="hint" role="status">Cargando tu catálogo…</p>');
@@ -252,7 +252,7 @@ window.CoreCobros = (function core(){
     } catch {
       if(current(ctx) && box.open) {
         box.querySelector('[role=status]').innerHTML='No pudimos cargar los datos del cobro. '+btn('retry','Reintentar');
-        box.querySelector('[data-act=retry]').onclick=()=>create(name,monthly,email,received);
+        box.querySelector('[data-act=retry]').onclick=()=>create(name,monthly,email,received,clienteId);
       }
       return;
     }
@@ -264,7 +264,7 @@ window.CoreCobros = (function core(){
         if(!current(ctx) || !canCreate()) return;
         if(action.dataset.act==='activate'){box.close();conectarStripe();return;}
         action.disabled=true;
-        try {await edge('stripe-account-sync',{},ctx);if(current(ctx) && box.open) create(name,monthly,email,received);}
+        try {await edge('stripe-account-sync',{},ctx);if(current(ctx) && box.open) create(name,monthly,email,received,clienteId);}
         catch {if(current(ctx)) toast('No pudimos consultar la activación. Vuelve a intentar.','✕');}
         finally {action.disabled=false;}
       };
@@ -273,7 +273,7 @@ window.CoreCobros = (function core(){
     const members=(typeof clientesDB!=='undefined'?clientesDB:[]).filter(c=>String(c.gym_id)===String(ctx.gym));
     const f=document.createElement('form');
     f.innerHTML=`<label class="field">Cliente<input name="member" class="fieldinput" list="vc-members" required maxlength="160" placeholder="Nombre del cliente"></label>
-      <datalist id="vc-members">${members.map(c=>`<option value="${html(c.nombre)}"></option>`).join('')}</datalist>
+      <datalist id="vc-members">${members.map(c=>`<option value="${html(c.nombre+' · Socio #'+(c.numero_cliente??c.id))}"></option>`).join('')}</datalist>
       <fieldset class="vc-types"><legend>Tipo de cobro</legend><div class="choice"><label><input type="radio" name="frequency" value="once"> Pago único</label><label><input type="radio" name="frequency" value="month"> Mensualidad</label></div></fieldset>
       <label class="field">Concepto<select class="fieldinput" name="plan"></select></label>
       <div class="vc-free"><label class="field">Monto en MXN<input class="fieldinput" name="amount" type="number" min="10" step="0.01" inputmode="decimal"></label><label class="field">Descripción<input class="fieldinput" name="description" maxlength="200" placeholder="Por ejemplo, clase individual"></label></div>
@@ -282,9 +282,11 @@ window.CoreCobros = (function core(){
       <p class="hint vc-total" aria-live="polite"></p><p class="hint vc-first" hidden>El primer pago se realiza cuando el cliente autoriza la mensualidad.</p><p class="message" role="alert"></p><button class="primary wide" type="submit">Generar enlace</button>`;
     box.querySelector('[role=status]').replaceWith(f);
     const fields=f.elements, submit=f.querySelector('[type=submit]'), err=f.querySelector('[role=alert]');
-    fields.member.value=name;
+    const etiqueta=c=>c.nombre+' · Socio #'+(c.numero_cliente??c.id);
+    const elegido=members.find(c=>String(c.id)===String(clienteId));
+    fields.member.value=elegido?etiqueta(elegido):name;
     fields.frequency.value=monthly?'month':'once';
-    const customer=()=>members.find(c=>String(c.nombre||'').trim().toLowerCase()===fields.member.value.trim().toLowerCase());
+    const customer=()=>members.find(c=>etiqueta(c)===fields.member.value.trim());
     fields.email.value=email || customer()?.email || '';
     let previousEmail=fields.email.value;
     fields.member.oninput=()=>{
@@ -329,10 +331,10 @@ window.CoreCobros = (function core(){
     f.onsubmit=async event=>{
       event.preventDefault();
       if(sending || submit.disabled || !current(ctx) || !canCreate() || !f.reportValidity()) return;
-      const rec=recurring(), member=fields.member.value.trim(), address=fields.email.value.trim(), free=fields.plan.value==='free';
+      const rec=recurring(), member=customer()?.nombre||fields.member.value.trim(), address=fields.email.value.trim(), free=fields.plan.value==='free';
       if(!member || (free && !fields.description.value.trim())){err.textContent='Escribe el nombre y el concepto del cobro.';return;}
-      const body=rec?{action:'create_link',package_id:fields.plan.value,customer:{name:member,email:address}}:
-        {tipo:'pago_unico',cliente_nombre:member,cliente_email:address||undefined,...(free?{monto:Number(fields.amount.value),descripcion:fields.description.value.trim()}:{package_id:Number(fields.plan.value)})};
+      const body=rec?{action:'create_link',package_id:fields.plan.value,cliente_id:customer()?.id,customer:{name:member,email:address,cliente_id:customer()?.id}}:
+        {tipo:'pago_unico',cliente_id:customer()?.id,cliente_nombre:member,cliente_email:address||undefined,...(free?{monto:Number(fields.amount.value),descripcion:fields.description.value.trim()}:{package_id:Number(fields.plan.value)})};
       sending=true;submit.disabled=true;submit.textContent='Generando enlace…';err.textContent='';
       try{
         const result=await edge(rec?'velum-member-subscription':'velum-stripe-charge',body,ctx);

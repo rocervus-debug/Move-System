@@ -75,3 +75,11 @@
 - Verificación local con 104 pruebas, sintaxis JS/inline, navegador móvil/escritorio, directorio de 125 personas, búsqueda/paginación y descarte de respuestas al cambiar sede. Evidencia del workspace padre en .context/clientes-unificados.
 - Publicación autorizada por Roy. Entrega en PR #30, con verificación de archivos públicos después de integrar. No requiere migraciones ni cambios de datos.
 - Aprendizaje. estado_paquetes_lista informa vence del paquete, no de la membresía, y aún vincula parte del historial por nombre. El estado de homónimos exige resolver identidad; reintentar consultas no corrige ese caso.
+
+## Clientes · identidad, seguimiento y alta · en desarrollo
+
+- SPEC aprobada. Rama feature/clientes-operacion integra relaciones por ID, bandeja administrativa de vinculación auditada, alta/conversión idempotente y pendientes manuales.
+- Alta y seguimiento verificados en PostgreSQL local, concurrencia, staging con rollback y navegador390/1440. Evidencia del workspace padre en .context/qa-alta-seguimiento/VERIFICACION.md.
+- Suite completa pasó119 pruebas antes del cierre de revisión. Cobros manuales conservan cliente_id y operacion_id, reintentos comparan el pago registrado antes de confirmar.
+- Decisión pendiente de Roy. Eliminar cliente actualmente borra también pagos por nombre y la nueva FK bloquea ese flujo. Se propuso archivar con historial conservado o mantener eliminación definitiva confirmada. Resolver antes de publicación.
+- Aprendizaje. La ficha leía qr_checkins por nombre; ahora asistencia usa cliente_id. Se preservan relaciones históricas únicas durante la transición. Informes agregados antiguos por nombre quedan para siguiente especificación.

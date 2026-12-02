@@ -103,6 +103,11 @@ Deno.serve(async (req) => {
       if (yaCompro) return json({ error: `${pkg.name} es solo para tu primera visita y ya tienes compras registradas aquí. Elige otra opción, como la clase suelta.`, code: 'solo_primera_vez' }, 409);
     }
 
+    // La identidad se resuelve en la sede por el correo de compra.
+    const { data: socioCompra, error: socioError } = await db.from('clientes').select('id')
+      .eq('gym_id', gym.id).eq('email', customer.email).maybeSingle();
+    if (socioError) return json({ error: 'No se pudo confirmar la ficha del comprador.' }, 503);
+
     const isRecurring = pkg.billing_type === 'recurring';
 
     const planLc = (gym.subscription_plan || '').toLowerCase();
@@ -129,7 +134,7 @@ Deno.serve(async (req) => {
     const productName = `${gym.nombre} — ${pkg.name}`;
     const productDesc = pkg.num_classes ? `${pkg.num_classes} clases · ${pkg.duration_days} días` : `${pkg.duration_days} días de acceso`;
 
-    const sharedMeta = { gym_id: String(gym.id), package_id: String(pkg.id), slug, customer_email: customer.email, customer_name: customer.name || '', customer_phone: customer.phone || '', visitor_session: visitorSession || '', reserva_horario_id: rHorario, reserva_fecha: rFecha };
+    const sharedMeta = { cliente_id: socioCompra?.id ? String(socioCompra.id) : '', gym_id: String(gym.id), package_id: String(pkg.id), slug, customer_email: customer.email, customer_name: customer.name || '', customer_phone: customer.phone || '', visitor_session: visitorSession || '', reserva_horario_id: rHorario, reserva_fecha: rFecha };
 
     if (isRecurring) {
       // Cobro DIRECTO en la cuenta del gym (gym paga su fee de Stripe). Sin transfer_data/on_behalf_of.
@@ -186,7 +191,7 @@ Deno.serve(async (req) => {
       gym_id: gym.id, package_id: pkg.id, stripe_session_id: session.id, stripe_account_id: gym.stripe_account_id,
       customer_email: customer.email, customer_name: customer.name || null, customer_phone: customer.phone || null,
       amount_cents: amountCents, application_fee_cents: 0, currency: 'mxn',
-      status: 'pending', metadata: { visitor_session: visitorSession || null, source: returnTo ? 'atleta_renewal' : 'storefront', fee_pct: 0, reserva_horario_id: rHorario || null, reserva_fecha: rFecha || null },
+      cliente_id: socioCompra?.id || null, status: 'pending', metadata: { visitor_session: visitorSession || null, source: returnTo ? 'atleta_renewal' : 'storefront', fee_pct: 0, reserva_horario_id: rHorario || null, reserva_fecha: rFecha || null },
     });
 
     return json({ ok: true, session_id: session.id, checkout_url: session.url });

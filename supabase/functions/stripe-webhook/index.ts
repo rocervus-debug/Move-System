@@ -86,32 +86,48 @@ Deno.serve(async (req: Request) => {
     try { await fetch(`${SUPABASE_URL}/functions/v1/velum-email`, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${SERVICE_KEY}`}, body: JSON.stringify({ to, template, data }) }); } catch(_) {}
   }
 
-  async function resolveCliente(gymId: number, email: string, name: string, phone: string|null): Promise<{id:number|null, nombre:string, isNew:boolean}> {
+  async function resolveCliente(gymId: number, email: string, name: string, phone: string|null, preferredId?: number): Promise<{id:number|null, nombre:string, isNew:boolean}> {
     let clienteNombre = name || (email ? email.split('@')[0] : 'Cliente');
-    const { data: existing } = await db.from('clientes').select('id, nombre').eq('gym_id', gymId).eq('email', email).maybeSingle();
+    if (preferredId) {
+      const {data: selected,error} = await db.from('clientes').select('id,nombre').eq('gym_id',gymId).eq('id',preferredId).maybeSingle();
+      if(error || !selected) throw new Error('La identidad del comprador requiere revisión.');
+      return {id:selected.id,nombre:selected.nombre,isNew:false};
+    }
+
+    email = String(email || '').trim().toLowerCase();
+    if (!email) throw new Error('Falta correo para identificar al comprador.');
+    const { data: existing, error: lookupError } = await db.from('clientes').select('id, nombre').eq('gym_id', gymId).eq('email', email).maybeSingle();
+    if (lookupError) throw new Error('No se pudo consultar la identidad del comprador.');
     if (existing) return { id: existing.id, nombre: existing.nombre || clienteNombre, isNew: false };
     const { data: maxRow } = await db.from('clientes').select('numero_cliente').eq('gym_id', gymId).order('numero_cliente', { ascending: false }).limit(1).maybeSingle();
     const nextNum = (maxRow?.numero_cliente || 0) + 1;
     const { data: nc, error: ce } = await db.from('clientes').insert({ gym_id: gymId, nombre: clienteNombre, email, telefono: phone, numero_cliente: nextNum }).select('id').single();
-    if (ce) console.error('cliente insert err:', ce);
+    if (ce || !nc) {
+      if (isDupErr(ce)) {
+        const {data: previous,error} = await db.from('clientes').select('id,nombre').eq('gym_id',gymId).eq('email',email).maybeSingle();
+        if(previous && !error) return {id:previous.id,nombre:previous.nombre,isNew:false};
+      }
+      throw new Error('No se pudo guardar la ficha del comprador.');
+    }
     return { id: nc?.id ?? null, nombre: clienteNombre, isNew: true };
   }
 
-  async function recordMemberPago(opts: { gymId:number, clienteNombre:string, phone:string|null, pkgName:string, packageId:number|null, durationDays:number, clasesTotales:number|null, montoMxn:number, feePct:number, feeMxn?:number, charge?:any, subId:string, invoiceId:string }) {
-    const { gymId, clienteNombre, phone, pkgName, packageId, durationDays, clasesTotales, montoMxn, feePct, feeMxn, charge, subId, invoiceId } = opts;
+  async function recordMemberPago(opts: { gymId:number, clienteId:number, clienteNombre:string, phone:string|null, pkgName:string, packageId:number|null, durationDays:number, clasesTotales:number|null, montoMxn:number, feePct:number, feeMxn?:number, charge?:any, subId:string, invoiceId:string }) {
+    const { gymId, clienteId, clienteNombre, phone, pkgName, packageId, durationDays, clasesTotales, montoMxn, feePct, feeMxn, charge, subId, invoiceId } = opts;
     if (invoiceId) {
       const { data: dup } = await db.from('pagos').select('id').eq('gym_id', gymId).eq('stripe_session_id', invoiceId).maybeSingle();
       if (dup) return;
     }
     let baseDate = new Date();
-    const { data: lastPago } = await db.from('pagos').select('vence').eq('gym_id', gymId).eq('cliente', clienteNombre).neq('notas','__sin_pago__').order('fecha',{ascending:false}).limit(1).maybeSingle();
+    const { data: lastPago, error: vigenciaError } = await db.rpc('core_ultima_vigencia',{p_gym:gymId,p_cliente:clienteId}).maybeSingle<{vence:string|null}>();
+    if (vigenciaError) throw new Error('No se pudo consultar la vigencia anterior.');
     if (lastPago?.vence) { const cur = new Date(lastPago.vence + 'T12:00:00'); if (cur.getTime() > baseDate.getTime()) baseDate = cur; }
     const venceDate = new Date(baseDate); venceDate.setDate(venceDate.getDate() + (durationDays || 30));
     const commissionCents = Math.round(100 * (feeMxn ?? montoMxn * feePct));
     // package_id es OBLIGATORIO por el check pago_requires_package — sin él, el insert
     // fallaba silencioso y la mensualidad cobrada no aparecía en los libros (bug cazado 08-jul)
     const { error: pErr } = await db.from('pagos').insert({
-      gym_id: gymId, cliente: clienteNombre, monto: montoMxn, fecha: new Date().toISOString().slice(0,10), plan: pkgName,
+      gym_id: gymId, cliente_id: clienteId, cliente: clienteNombre, monto: montoMxn, fecha: new Date().toISOString().slice(0,10), plan: pkgName,
       package_id: packageId,
       metodo: 'Stripe (Domiciliación)', vence: venceDate.toISOString().slice(0,10), telefono: phone,
       applied_price_mxn: Math.round(montoMxn), list_price_mxn: Math.round(montoMxn), source: 'domiciliacion',
@@ -119,7 +135,7 @@ Deno.serve(async (req: Request) => {
       stripe_session_id: invoiceId || null, stripe_sub_id: subId, stripe_status: 'active',
       notas: 'Mensualidad domiciliada', clases_totales: clasesTotales, clases_usadas: 0,
     });
-    if (pErr && !isDupErr(pErr)) console.error('domiciliacion pago insert err:', pErr);
+    if (pErr && !isDupErr(pErr)) throw new Error('No se pudo registrar la mensualidad.');
     return venceDate.toISOString().slice(0,10);
   }
 
@@ -281,7 +297,7 @@ Deno.serve(async (req: Request) => {
           const { data: pkg } = await db.from('packages').select('name, num_classes, unlimited_classes, duration_days, price_mxn').eq('id', packageId).maybeSingle();
           const { data: gym } = await db.from('gyms').select('nombre').eq('id', gymId).maybeSingle();
           if (!pkg || !gym) { console.error('member sub: pkg/gym no encontrado'); break; }
-          const cli = await resolveCliente(gymId, email, md.customer_name || '', md.customer_phone || null);
+          const cli = await resolveCliente(gymId, email, md.customer_name || '', md.customer_phone || null, Number(md.cliente_id)||undefined);
           const sub = await stripeGet(`/subscriptions/${subId}`, evAcct);
           const periodEnd = sub?.current_period_end ? new Date(sub.current_period_end*1000).toISOString() : null;
           const feePct = Number(md.velum_fee_pct || '0');
@@ -324,7 +340,7 @@ Deno.serve(async (req: Request) => {
             } catch { /* Stripe may still be processing the charge. */ }
           }
           if (cli.id) {
-            const vence = await recordMemberPago({ gymId, clienteNombre: cli.nombre, phone: md.customer_phone || null, pkgName: pkg.name, packageId, durationDays: pkg.duration_days||30, clasesTotales, montoMxn: Number(pkg.price_mxn), feePct, charge: firstCharge, subId, invoiceId });
+            const vence = await recordMemberPago({ gymId, clienteId: cli.id, clienteNombre: cli.nombre, phone: md.customer_phone || null, pkgName: pkg.name, packageId, durationDays: pkg.duration_days||30, clasesTotales, montoMxn: Number(pkg.price_mxn), feePct, charge: firstCharge, subId, invoiceId });
             if (email) {
               await sendEmail(email, 'recibo', { gym: gym.nombre, monto: String(Math.round(Number(pkg.price_mxn))), plan: pkg.name + ' (mensual)', vence: vence || '' });
               if (cli.isNew) {
@@ -350,6 +366,20 @@ Deno.serve(async (req: Request) => {
           // Sin paquete (cobro libre): is_legacy=true satisface el CHECK
           // pago_requires_package y vence=hoy (un cobro suelto no extiende membresía).
           const mlPkgId = parseInt(md.package_id || '0', 10) || null;
+          let mlClienteId = Number(md.cliente_id) || null;
+          if (mlClienteId) {
+            const {data: selected,error} = await db.from('clientes').select('id').eq('gym_id',mgGymId).eq('id',mlClienteId).maybeSingle();
+            if(error || !selected) throw new Error('La identidad del enlace requiere revisión.');
+          }
+
+          // Los enlaces anteriores mantienen stacking sólo con nombre inequívoco.
+          // Esa compatibilidad no asigna automáticamente el movimiento histórico.
+          let mlCoverageId = mlClienteId;
+          if (!mlCoverageId && md.cliente) {
+            const {data,error} = await db.rpc('core_socio_unico',{p_gym:mgGymId,p_nombre:md.cliente});
+            if(error) throw new Error('No se pudo revisar la cobertura anterior.');
+            mlCoverageId = data || null;
+          }
           let mlPlan = md.descripcion || 'Pago';
           let mlVence = new Date().toISOString().slice(0,10);
           let mlClases: number | null = null;
@@ -362,10 +392,9 @@ Deno.serve(async (req: Request) => {
               mlClases = mlPkg.unlimited_classes ? null : (mlPkg.num_classes || null);
               // Stacking: si el cliente aún tiene vigencia, el paquete extiende desde ahí.
               let baseDate = new Date();
-              const { data: lastPago } = await db.from('pagos').select('vence')
-                .eq('gym_id', mgGymId).eq('cliente', md.cliente || '')
-                .neq('notas','__sin_pago__').order('fecha',{ascending:false}).limit(1).maybeSingle();
-              if (lastPago?.vence) {
+              const { data: lastPago, error: vigenciaError } = await db.rpc('core_ultima_vigencia',{p_gym:mgGymId,p_cliente:mlCoverageId}).maybeSingle<{vence:string|null}>();
+              if (vigenciaError) throw new Error('No se pudo consultar la vigencia anterior.');
+    if (lastPago?.vence) {
                 const cur = new Date(lastPago.vence + 'T12:00:00');
                 if (cur.getTime() > baseDate.getTime()) baseDate = cur;
               }
@@ -375,7 +404,7 @@ Deno.serve(async (req: Request) => {
             }
           }
           const { error: mlErr } = await db.from('pagos').insert({
-            gym_id: mgGymId, cliente: md.cliente || 'Cliente', monto: amount,
+            gym_id: mgGymId, cliente_id: mlClienteId, cliente: md.cliente || 'Cliente', monto: amount,
             fecha: new Date().toISOString().slice(0,10), plan: mlPlan, metodo: 'Stripe (Link)',
             vence: mlVence, package_id: mlPkgId, is_legacy: !mlPkgId,
             clases_totales: mlClases, clases_usadas: 0,
@@ -400,13 +429,14 @@ Deno.serve(async (req: Request) => {
         const { data: pkg } = await db.from('packages').select('name, num_classes, unlimited_classes, duration_days, price_mxn').eq('id', packageId).single();
         const { data: gym } = await db.from('gyms').select('nombre').eq('id', gymId).single();
         if (!pkg || !gym) break;
-        const cli = await resolveCliente(gymId, order.customer_email, order.customer_name || '', order.customer_phone || null);
+        const cli = await resolveCliente(gymId, order.customer_email, order.customer_name || '', order.customer_phone || null, Number(order.cliente_id || md.cliente_id)||undefined);
         const clienteId = cli.id; const clienteNombre = cli.nombre;
         if (clienteId) await db.from('storefront_orders').update({ cliente_id: clienteId }).eq('id', order.id);
         if (clienteId) {
           let baseDate = new Date();
-          const { data: lastPago } = await db.from('pagos').select('vence').eq('gym_id', gymId).eq('cliente', clienteNombre).neq('notas','__sin_pago__').order('fecha',{ascending:false}).limit(1).maybeSingle();
-          if (lastPago?.vence) { const cur = new Date(lastPago.vence + 'T12:00:00'); if (cur.getTime() > baseDate.getTime()) baseDate = cur; }
+          const { data: lastPago, error: vigenciaError } = await db.rpc('core_ultima_vigencia',{p_gym:gymId,p_cliente:clienteId}).maybeSingle<{vence:string|null}>();
+          if (vigenciaError) throw new Error('No se pudo consultar la vigencia anterior.');
+    if (lastPago?.vence) { const cur = new Date(lastPago.vence + 'T12:00:00'); if (cur.getTime() > baseDate.getTime()) baseDate = cur; }
           const venceDate = new Date(baseDate); venceDate.setDate(venceDate.getDate() + (pkg.duration_days || 30));
           // El catálogo puede cambiar entre abrir Checkout y recibir la confirmación.
           const centavos = session.amount_total ?? order.amount_cents;
@@ -414,7 +444,7 @@ Deno.serve(async (req: Request) => {
           const monto = centavos / 100;
           const charge = await getSettledCharge(session.payment_intent as string, evAcct);
           const clasesTotales = pkg.unlimited_classes ? null : (pkg.num_classes || null);
-          const { error: pErr } = await db.from('pagos').insert({ gym_id: gymId, cliente: clienteNombre, monto, fecha: new Date().toISOString().slice(0,10), plan: pkg.name, metodo: 'Stripe (Storefront)', vence: venceDate.toISOString().slice(0,10), telefono: order.customer_phone || null, package_id: packageId, applied_price_mxn: Math.round(monto), list_price_mxn: Math.round(monto), source: 'storefront', ...stripeSettlement(charge, centavos, order.application_fee_cents || 0, !!evAcct), stripe_session_id: session.id, notas: `Compra online — ${order.customer_email}`, clases_totales: clasesTotales, clases_usadas: 0 });
+          const { error: pErr } = await db.from('pagos').insert({ gym_id: gymId, cliente_id: clienteId, cliente: clienteNombre, monto, fecha: new Date().toISOString().slice(0,10), plan: pkg.name, metodo: 'Stripe (Storefront)', vence: venceDate.toISOString().slice(0,10), telefono: order.customer_phone || null, package_id: packageId, applied_price_mxn: Math.round(monto), list_price_mxn: Math.round(monto), source: 'storefront', ...stripeSettlement(charge, centavos, order.application_fee_cents || 0, !!evAcct), stripe_session_id: session.id, notas: `Compra online — ${order.customer_email}`, clases_totales: clasesTotales, clases_usadas: 0 });
           if (pErr && !isDupErr(pErr)) throw new Error('No se pudo registrar el pago de la orden.');
 
           // ── Reserva REAL de la clase (storefront en modo 'pago') ──────────────
@@ -498,14 +528,20 @@ Deno.serve(async (req: Request) => {
           const periodEnd = inv.lines?.data?.[0]?.period?.end || inv.period_end;
           // El pago liquida la factura. La baja programada la sincroniza customer.subscription.updated.
           await db.from('member_subscriptions').update({ status: 'active', last_invoice_status: 'paid', current_period_end: periodEnd ? new Date(periodEnd*1000).toISOString() : ms.current_period_end, updated_at: new Date().toISOString() }).eq('id', ms.id);
-          if (inv.billing_reason === 'subscription_cycle' && ms.cliente_id) {
+          if (inv.billing_reason === 'subscription_cycle') {
+            if (!ms.cliente_id) {
+              const cli = await resolveCliente(ms.gym_id,ms.customer_email,ms.cliente_nombre || '',null);
+              const {error} = await db.from('member_subscriptions').update({cliente_id:cli.id,cliente_nombre:cli.nombre}).eq('id',ms.id).eq('gym_id',ms.gym_id);
+              if(error) throw new Error('No se pudo vincular la renovación a su ficha.');
+              ms.cliente_id=cli.id;ms.cliente_nombre=cli.nombre;
+            }
             const { data: pkg } = await db.from('packages').select('name, num_classes, unlimited_classes, duration_days, price_mxn').eq('id', ms.package_id).maybeSingle();
             if (pkg) {
               const clasesTotales = pkg.unlimited_classes ? null : (pkg.num_classes || null);
               const realMonto = (typeof inv.amount_paid === 'number' ? inv.amount_paid : Math.round(Number(pkg.price_mxn)*100)) / 100;
               const realFee = (typeof inv.application_fee_amount === 'number') ? inv.application_fee_amount/100 : undefined;
               const charge = await getSettledCharge(inv.charge as string, evAcct);
-              await recordMemberPago({ gymId: ms.gym_id, clienteNombre: ms.cliente_nombre, phone: null, pkgName: pkg.name, packageId: ms.package_id, durationDays: pkg.duration_days||30, clasesTotales, montoMxn: realMonto, feePct: Number(ms.application_fee_pct||0), feeMxn: realFee, charge, subId, invoiceId: inv.id });
+              await recordMemberPago({ gymId: ms.gym_id, clienteId: ms.cliente_id, clienteNombre: ms.cliente_nombre, phone: null, pkgName: pkg.name, packageId: ms.package_id, durationDays: pkg.duration_days||30, clasesTotales, montoMxn: realMonto, feePct: Number(ms.application_fee_pct||0), feeMxn: realFee, charge, subId, invoiceId: inv.id });
             }
           }
           break;

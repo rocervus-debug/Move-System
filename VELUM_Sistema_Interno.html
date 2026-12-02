@@ -3564,6 +3564,12 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <link rel="stylesheet" href="/design-system/core-reagenda.css">
 <script defer src="/core-busqueda.js"></script>
 <script defer src="/core-clientes.js"></script>
+<script defer src="/core-alta.js"></script>
+<script defer src="/core-seguimiento.js"></script>
+<script defer src="/core-personas-integracion.js"></script>
+<link rel="stylesheet" href="/design-system/core-personas.css">
+<script defer src="/core-identidad.js"></script>
+<link rel="stylesheet" href="/design-system/core-identidad.css">
 <link rel="stylesheet" href="/design-system/core-clientes.css">
 <script defer src="/core-vencimientos.js"></script>
 <link rel="stylesheet" href="/design-system/core-vencimientos.css">
@@ -4411,9 +4417,11 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       </div>
 
       <div class="op-toolbar">
-        <button class="btn btn-primary" onclick="openModal('solo-cliente')">Agregar cliente</button>
+        <button class="btn btn-primary" onclick="CoreAlta.abrir()">Agregar persona</button>
+        <button class="btn btn-outline" onclick="CoreSeguimiento.abrir()">Pendientes</button>
         <details class="op-tools"><summary>Más acciones</summary>
 <div id="clientes-action-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
+        <button type="button" class="btn btn-outline btn-sm" id="clientes-revisar-identidad" hidden onclick="CoreIdentidad.abrir()">Revisar identidad</button>
         <button class="btn btn-sm btn-wa btn-icon" onclick="waEnMasa()" id="btn-wa-masa">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.126 1.535 5.856L0 24l6.335-1.512A11.945 11.945 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 0 1-5.006-1.37l-.36-.214-3.724.888.936-3.619-.235-.373A9.79 9.79 0 0 1 2.182 12C2.182 6.58 6.58 2.182 12 2.182c5.42 0 9.818 4.398 9.818 9.818 0 5.42-4.398 9.818-9.818 9.818z"/></svg>
           Contactar por WhatsApp
@@ -11762,7 +11770,7 @@ const topTitles = {
 const topBtnLabels = {
   crm:         '+ Nuevo Prospecto',
   pagos:       'Registrar pago recibido',
-  clientes:    '+ Agregar cliente',
+  clientes:    '+ Agregar persona',
   visitas:     '+ Registrar Visita',
   asistencia:  '+ Registrar Clase',
   marketing:   '+ Contenido',
@@ -11794,7 +11802,7 @@ const topBtnActions = {
   solicitudes:     ()=>openModal('solicitud'),
   'landing-leads': ()=>exportLandingLeadsCSV(),
   pagos:       ()=>openModal('pago'),
-  clientes:    ()=>openModal('solo-cliente'),
+  clientes:    ()=>CoreAlta.abrir(),
   visitas:     ()=>openModal('visita'),
   asistencia:  ()=>openRegistrarClase(),
   marketing:   ()=>openModal('contenido'),
@@ -12445,7 +12453,7 @@ function openModal(id){
   if(id==='pago'){
     // Reset campo cliente y dropdown
     const inp = document.getElementById('p-cliente');
-    if(inp) inp.value = '';
+    if(inp){ inp.value = ''; delete inp.dataset.clienteId; inp.dataset.operacionId=crypto.randomUUID(); inp.dataset.altaId=crypto.randomUUID(); }
     const dd = document.getElementById('p-cliente-dropdown');
     if(dd) dd.style.display = 'none';
     // Default fecha de pago = hoy, bloquear fechas futuras
@@ -12567,51 +12575,34 @@ function closeModal(id){
 let _pcBlurTimer = null;
 
 function _pcAutoInput(inp){
-  const dd = document.getElementById('p-cliente-dropdown');
-  if(!dd) return;
-  const q = (inp.value||'').trim().toLowerCase();
-  // Construir lista única de nombres: clientesDB + pagos históricos
-  const nombres = [...new Set([
-    ...clientesDB.map(c=>c.nombre||''),
-    ...pagos.map(p=>p.cliente||'')
-  ])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
-
-  const matches = q.length === 0
-    ? nombres.slice(0, 20)                                       // sin texto: mostrar todos (máx 20)
-    : nombres.filter(n=>n.toLowerCase().includes(q)).slice(0,15); // con texto: filtrar
-
-  // El hint depende de si el nombre EXACTO existe, no de si hay sugerencias:
-  // "Mario" es cliente nuevo aunque el dropdown sugiera "Mario Bros".
-  const _escrito = inp.value.trim();
-  const _esNuevo = (typeof _clienteEsNuevo === 'function') && _clienteEsNuevo(_escrito);
-  if(typeof _pcNuevoHint === 'function') _pcNuevoHint(_esNuevo ? _escrito : '');
-
-  if(matches.length === 0){
-    dd.style.display='none';
-    return;
-  }
-
-  dd.innerHTML = matches.map(n=>`
-    <div onmousedown="_pcSelect('${n.replace(/'/g,"\\'")}',event)"
-      style="padding:11px 14px;font-size:var(--fs-base);color:var(--text);cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);
-             transition:background .1s;-webkit-tap-highlight-color:color-mix(in srgb, var(--accent) 15%, transparent);"
-      ontouchstart="this.style.background='color-mix(in srgb, var(--accent) 12%, transparent)'"
-      ontouchend="this.style.background=''"
-      onmouseenter="this.style.background='color-mix(in srgb, var(--accent) 10%, transparent)'"
-      onmouseleave="this.style.background=''">
-      ${n.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<strong>$1</strong>')}
-    </div>`).join('');
-  dd.style.display = 'block';
+  delete inp.dataset.clienteId;
+  const dd=document.getElementById('p-cliente-dropdown');
+  if(!dd)return;
+  const ctx=contextoPagoGym(), normaliza=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const q=normaliza(inp.value.trim());
+  const matches=clientesDB.filter(c=>(c.gym_id==null||String(c.gym_id)===String(ctx.vista)) &&
+    (!q||normaliza(c.nombre).includes(q)||String(c.numero_cliente)===q.replace(/^#/,''))).slice(0,20);
+  if(typeof _pcNuevoHint==='function')_pcNuevoHint(_clienteEsNuevo(inp.value.trim())?inp.value.trim():'');
+  dd.replaceChildren(...matches.map(c=>{
+    const boton=document.createElement('button');boton.type='button';boton.className='btn btn-outline';
+    boton.style.cssText='display:block;width:100%;text-align:left;margin:4px 0';
+    boton.textContent=c.nombre+' · Socio '+(c.numero_cliente??c.id);
+    boton.onmousedown=e=>e.preventDefault();
+    boton.onclick=e=>{if(pagoGymVigente(ctx))_pcSelect(c.nombre,e,c.id);};
+    return boton;
+  }));
+  dd.style.display=matches.length?'block':'none';
 }
 
-function _pcSelect(nombre, e){
-  if(e) e.preventDefault();
-  const inp = document.getElementById('p-cliente');
-  const dd  = document.getElementById('p-cliente-dropdown');
-  if(inp){ inp.value = nombre; _pagoFieldErr('p-cliente',''); }
-  if(dd) dd.style.display = 'none';
-  if(typeof _pcNuevoHint === 'function') _pcNuevoHint('');
-  if(_pcBlurTimer){ clearTimeout(_pcBlurTimer); _pcBlurTimer=null; }
+function _pcSelect(nombre,e,clienteId){
+  if(e)e.preventDefault();
+  const inp=document.getElementById('p-cliente'),dd=document.getElementById('p-cliente-dropdown');
+  const candidatos=clientesDB.filter(c=>c.nombre===nombre && (c.gym_id==null||String(c.gym_id)===String(MOVE_GYM_ID)));
+  const elegido=clienteId!=null?candidatos.find(c=>String(c.id)===String(clienteId)):candidatos.length===1?candidatos[0]:null;
+  if(inp){inp.value=nombre;delete inp.dataset.clienteId;if(elegido)inp.dataset.clienteId=elegido.id;_pagoFieldErr('p-cliente','');}
+  if(dd)dd.style.display='none';
+  if(typeof _pcNuevoHint==='function')_pcNuevoHint('');
+  if(_pcBlurTimer){clearTimeout(_pcBlurTimer);_pcBlurTimer=null;}
   _updatePagoSummary();
 }
 
@@ -13730,6 +13721,14 @@ function openDetail(id){
   document.getElementById('dp-fecha').textContent= l.fechaIngreso||'—';
   document.getElementById('dp-notas').textContent= l.notas||'Sin notas.';
   document.getElementById('dp-edit-btn').onclick    = ()=>{ openEditLead(id); };
+  document.getElementById('dp-seguimiento-acciones')?.remove();
+  const seguimiento=document.createElement('div');seguimiento.id='dp-seguimiento-acciones';seguimiento.className='actions';
+  for(const [titulo,accion] of [['Seguimiento',()=>CoreSeguimiento.programar({leadId:id,tipo:'contacto'})],['Convertir a cliente',()=>CoreAlta.abrir({leadId:id})]]){
+    const boton=document.createElement('button');boton.className='btn btn-outline';boton.textContent=titulo;
+    const ctx=contextoPagoGym();boton.onclick=()=>{if(pagoGymVigente(ctx)){closeDetail();accion();}};seguimiento.append(boton);
+  }
+  document.getElementById('dp-notas').after(seguimiento);
+
   document.getElementById('dp-estado-btn').onclick  = ()=>{ openEditEstado(id); };
   document.getElementById('dp-del-btn').onclick     = ()=>{ deleteLead(id); };
   let histEl=document.getElementById('dp-historial');
@@ -14832,86 +14831,44 @@ async function _pintarPaquetesListaClientes(){
 let _cliPage = 0;
 function abrirEditarTelefono(nombreCliente){ abrirEditarCliente(nombreCliente); }
 
-function abrirEditarCliente(nombreCliente){
-  const cliRec = clientesDB.find(c=>c.nombre===nombreCliente);
-  if(!cliRec){
-    document.getElementById('cli-id').value           = '';
-    document.getElementById('cli-nombre').value       = nombreCliente;
-    document.getElementById('cli-telefono').value     = '';
-    document.getElementById('cli-email').value        = '';
-    document.getElementById('cli-cumpleanos').value   = '';
-    document.getElementById('cli-referido-por').value = '';
-    document.getElementById('cli-notas').value        = '';
-  } else {
-    document.getElementById('cli-id').value           = cliRec.id||'';
-    document.getElementById('cli-nombre').value       = cliRec.nombre||'';
-    document.getElementById('cli-telefono').value     = cliRec.telefono||'';
-    document.getElementById('cli-email').value        = cliRec.email||'';
-    document.getElementById('cli-cumpleanos').value   = cliRec.cumpleanos||'';
-    document.getElementById('cli-referido-por').value = cliRec.referido_por||'';
-    document.getElementById('cli-notas').value        = cliRec.notas||'';
+let _editarClienteSesion=null;
+function abrirEditarCliente(nombreCliente,clienteId){
+  if(roleBlocksView('clientes'))return;
+  const ctx=contextoPagoGym();
+  const propios=clientesDB.filter(c=>c.gym_id==null || String(c.gym_id)===String(ctx.vista));
+  const candidatos=propios.filter(c=>CoreClientes.normalizar(c.nombre)===CoreClientes.normalizar(nombreCliente));
+  const cliRec=clienteId!=null?propios.find(c=>String(c.id)===String(clienteId)):candidatos.length===1?candidatos[0]:null;
+  if(!cliRec){toast('Selecciona la ficha del socio por su número.');return;}
+  _editarClienteSesion={ctx,id:cliRec.id};
+  for(const [campo,valor] of Object.entries({id:cliRec.id,nombre:cliRec.nombre,telefono:cliRec.telefono,email:cliRec.email,cumpleanos:cliRec.cumpleanos,'referido-por':cliRec.referido_por,notas:cliRec.notas})){
+    document.getElementById('cli-'+campo).value=valor??'';
   }
-  // Padel: campo de nivel visible solo en esa vertical
-  const _nvF = document.getElementById('cli-nivel-field');
-  if(_nvF) _nvF.style.display = (_gymVertical==='padel') ? '' : 'none';
-  const _nvI = document.getElementById('cli-nivel');
-  if(_nvI) _nvI.value = (cliRec && cliRec.nivel) || '';
+  const nivel=document.getElementById('cli-nivel-field');
+  if(nivel)nivel.style.display=_gymVertical==='padel'?'':'none';
+  if(document.getElementById('cli-nivel'))document.getElementById('cli-nivel').value=cliRec.nivel||'';
   openModal('editar-cliente');
 }
 
 async function saveEditarCliente(btn){
-  if(btn?.disabled) return; // evita doble-tap → cliente duplicado en el branch de insert
-  const id     = document.getElementById('cli-id').value;
-  const nombre = document.getElementById('cli-nombre').value.trim();
-  if(!nombre){ toast('El nombre es obligatorio','⚠️'); return; }
-  if(!id){ // new client — check plan limit
-    const planCheck = checkPlanLimit('clientes');
-    if(!planCheck.ok){ toast(planCheck.msg,'🔒'); return; }
-  }
-  setBtnLoading(btn, true);
-  const payload = {
-    nombre,
-    telefono:     document.getElementById('cli-telefono').value.trim(),
-    email:        document.getElementById('cli-email').value.trim(),
-    cumpleanos:   document.getElementById('cli-cumpleanos').value||null,
-    referido_por: document.getElementById('cli-referido-por').value.trim()||null,
-    notas:        document.getElementById('cli-notas').value.trim(),
-    updated_at:   new Date().toISOString(),
-  };
-  // Padel: nivel de juego del alumno (1.0–7.0); solo se guarda en esa vertical
-  if(_gymVertical==='padel'){
-    const _nv = (document.getElementById('cli-nivel')?.value||'').trim();
-    payload.nivel = _nv || null;
-  }
-  let err;
-  if(id){
-    const r = await window.supabaseClient.from('clientes').update(payload).eq('id', id);
-    err = r.error;
-  } else {
-    const r = await window.supabaseClient.from('clientes').insert([withGymId(payload)]);
-    err = r.error;
-  }
-  if(err){
-    setBtnLoading(btn, false);
-    const msg = err.message || String(err);
-    if(msg.includes('JWT') || msg.includes('expired') || msg.includes('invalid claim')){ _handleJwtExpiry(); }
-    else { toast('Error al guardar: '+msg,'✕'); }
-    return;
-  }
-  // Guardado OK → render post-guardado en try/finally para garantizar que el botón
-  // se re-habilite aunque un repintado falle.
-  try {
-    const clEl = document.getElementById('clientes-list');
-    if(clEl) clEl.innerHTML = [1,2,3,4,5].map(()=>`<div style="height:56px;border-radius:14px;background:linear-gradient(90deg,var(--card) 25%,rgba(255,255,255,.06) 50%,var(--card) 75%);background-size:600px 100%;animation:skshimmer 1.4s ease-in-out infinite;margin-bottom:8px;"></div>`).join('');
-    await loadClientesFromSupabase();
-    closeModal('editar-cliente');
-    toast(`Datos de ${nombre} actualizados ✓`,'✏️');
-    renderClientes();
-    const panelNombre = document.getElementById('cpanel-nombre').textContent;
-    if(panelNombre === nombre) openClientePanel(nombre);
-  } finally {
-    setBtnLoading(btn, false);
-  }
+  const sesion=_editarClienteSesion;
+  if(!sesion || !pagoGymVigente(sesion.ctx) || roleBlocksView('clientes') || sesion.guardando)return;
+  const vigente=()=>_editarClienteSesion===sesion && pagoGymVigente(sesion.ctx);
+  const nombre=document.getElementById('cli-nombre').value.trim();
+  if(!nombre){toast('El nombre es obligatorio.');return;}
+  const payload={nombre,telefono:document.getElementById('cli-telefono').value.trim(),email:document.getElementById('cli-email').value.trim(),
+    cumpleanos:document.getElementById('cli-cumpleanos').value||null,referido_por:document.getElementById('cli-referido-por').value.trim()||null,
+    notas:document.getElementById('cli-notas').value.trim(),updated_at:new Date().toISOString()};
+  if(_gymVertical==='padel')payload.nivel=document.getElementById('cli-nivel')?.value.trim()||null;
+  sesion.guardando=true;setBtnLoading(btn,true);
+  try{
+    const {data,error}=await sesion.ctx.db.from('clientes').update(payload).eq('gym_id',sesion.ctx.vista).eq('id',sesion.id).select('id').maybeSingle();
+    if(!vigente())return;
+    if(error || !data){toast('No se pudo confirmar el cambio. Revisa la ficha antes de reintentar.');return;}
+    await loadClientesFromSupabase();if(!vigente())return;
+    closeModal('editar-cliente');toast('Datos actualizados.');renderClientes();
+    if(String(window._fichaClienteActual?.id)===String(sesion.id))openClientePanel(nombre,sesion.id);
+  }catch{if(vigente())toast('No se pudo confirmar el cambio. Revisa la ficha antes de reintentar.');}
+  finally{sesion.guardando=false;if(vigente())setBtnLoading(btn,false);}
 }
 
 // ─── Panel de detalle de cliente ──────────────────────────────────
@@ -14991,6 +14948,7 @@ function openClientePanel(nombreCliente, clienteId){
   if(!cliRec){toast('Selecciona al socio por su número en Clientes.');return;}
   nombreCliente=cliRec.nombre;
   const homonimo=propios.filter(c=>norm(c.nombre)===norm(nombreCliente)).length>1;
+  const pendienteIdentidad=CoreClientes.identidadPendiente(cliRec,propios,pagos.filter(p=>p.gym_id==null||String(p.gym_id)===String(ctx.vista)));
   const ficha=window._fichaClienteActual={id:cliRec.id,nombre:nombreCliente,homonimo,ctx};
   const vigente=()=>window._fichaClienteActual===ficha&&pagoGymVigente(ctx);
   const hoy = new Date(); hoy.setHours(0,0,0,0);
@@ -15090,7 +15048,7 @@ function openClientePanel(nombreCliente, clienteId){
   // Clases que le quedan: lo calcula la base (estado_paquete_cliente), la MISMA
   // regla que descuenta el check-in y que pinta la lista de la clase. Así la
   // ficha, la lista y la app del cliente nunca dicen números distintos.
-  cargarResumenFicha(cliRec,historial,homonimo);
+  cargarResumenFicha(cliRec,historial,pendienteIdentidad);
   _pintarTardiasFicha(cliRec.id);
 
   // Acciones
@@ -15114,13 +15072,16 @@ function openClientePanel(nombreCliente, clienteId){
     const reservar=document.createElement('button');reservar.className='btn btn-outline';reservar.textContent='Reservar clase';
     reservar.onclick=()=>{if(vigente()){closeClientePanel();abrirMostradorDesdeInicio();}};actions.append(reservar);
   }
-  actions.querySelector('[data-ficha-pago]').onclick=()=>{if(!vigente())return;closeClientePanel();openModal('pago');_pcSelect(nombreCliente);};
+  actions.querySelector('[data-ficha-pago]').onclick=()=>{if(!vigente())return;closeClientePanel();openModal('pago');_pcSelect(nombreCliente,null,cliRec.id);};
   const link=actions.querySelector('[data-ficha-link]');
-  if(link) link.onclick=()=>{if(!vigente())return;closeClientePanel();openCobrarLink(nombreCliente);};
-  actions.querySelector('[data-editar-ficha]').onclick=()=>{if(vigente())abrirEditarCliente(nombreCliente);};
-  if(homonimo){
-    actions.querySelectorAll('[data-editar-ficha],[data-ficha-pago],[data-ficha-link]').forEach(b=>b.remove());
-    const aviso=document.createElement('p');aviso.textContent='Requiere revisión de identidad para editar o cobrar con los formularios por nombre.';actions.append(aviso);
+  if(link) link.onclick=()=>{if(!vigente())return;closeClientePanel();openCobrarLink(nombreCliente,cliRec.id);};
+  actions.querySelector('[data-editar-ficha]').onclick=()=>{if(vigente())abrirEditarCliente(nombreCliente,cliRec.id);};
+  if(pendienteIdentidad){
+    const aviso=document.createElement('p');aviso.textContent='Hay movimientos antiguos pendientes de identificar.';actions.append(aviso);
+    if(window.CoreIdentidad?.permitido()){
+      const revisar=document.createElement('button');revisar.className='btn btn-outline';revisar.textContent='Revisar identidad';
+      revisar.onclick=()=>{if(vigente())CoreIdentidad.abrir();};actions.append(revisar);
+    }
   }
   if(roleBlocksView('pagos'))actions.querySelector('[data-ficha-pago]')?.remove();
   const extras=document.createElement('details');extras.className='op-extra';
@@ -15175,14 +15136,11 @@ function openClientePanel(nombreCliente, clienteId){
   if(tieneTienda) mostrarDevolucionesFicha(historial, totalCentavos);
 
   // ── QR Personal ──
-  const kioskoBase  = getKioskoUrl();
-  const qrContent   = kioskoBase
-    ? `${kioskoBase}/checkin.html?nombre=${encodeURIComponent(nombreCliente)}`
-    : `MOVE_CHECKIN:${nombreCliente}`;
-  const qrImgUrl    = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrContent)}&bgcolor=ffffff&color=000000&margin=3&qzone=1`;
+  const qrContent=cliRec.qr_token?new URL('/checkin.html?token='+encodeURIComponent(cliRec.qr_token),location.origin).href:'';
+  const qrImgUrl=imagenQRPersonal(qrContent,160);
   const primerNombre = nombreCliente.split(' ')[0];
   const numWAForQR   = tel.length===10?'52'+tel:tel;
-  const qrWAMsg = encodeURIComponent(`Hola ${primerNombre}! Te enviamos tu codigo QR personal de ${gymConfig.gym_nombre||'el gym'}. Guardalo en tu celular — cada vez que llegues al gym solo presentalo en la entrada para registrar tu asistencia automaticamente. Sin escribir nada!`);
+  const qrWAMsg=encodeURIComponent('Hola '+primerNombre+'. Este es tu acceso personal de '+(gymConfig.gym_nombre||'el gym')+'. Úsalo al llegar para registrar tu entrada.\n\n'+qrContent);
   // Portal del atleta
   const portalToken = cliRec.portal_token || '';
   const gymNombre   = gymConfig.gym_nombre || 'el gym';
@@ -15216,7 +15174,7 @@ function openClientePanel(nombreCliente, clienteId){
                background:var(--accent);color:var(--bg-card);font-size:var(--fs-sm);font-weight:700;
                border:none;cursor:pointer;">Generar acceso al portal</button>
     </div>`}
-    <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+    <div id="cpanel-qr-imagen" style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
       <div style="background:#fff;border-radius:10px;padding:7px;display:inline-block;flex-shrink:0;box-shadow:0 2px 12px rgba(0,0,0,.5);">
         <img src="${qrImgUrl}" width="130" height="130" style="display:block;border-radius:4px;" alt="QR ${esc(nombreCliente)}"/>
       </div>
@@ -15229,7 +15187,7 @@ function openClientePanel(nombreCliente, clienteId){
                    text-decoration:none;border:1px solid rgba(37,211,102,.28);">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="#25d366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.126 1.535 5.856L0 24l6.335-1.512A11.945 11.945 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 0 1-5.006-1.37l-.36-.214-3.724.888.936-3.619-.235-.373A9.79 9.79 0 0 1 2.182 12C2.182 6.58 6.58 2.182 12 2.182c5.42 0 9.818 4.398 9.818 9.818 0 5.42-4.398 9.818-9.818 9.818z"/></svg>
             Enviar QR por WhatsApp</a>`:''}
-          <button onclick="imprimirQRCliente('${esc(nombreCliente)}')"
+          <button onclick="imprimirQRCliente('',${Number(cliRec.id)})"
             style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;
                    background:var(--card2);color:var(--text2);font-size:var(--fs-sm);font-weight:600;
                    border:1px solid var(--border);cursor:pointer;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Imprimir QR</button>
@@ -15242,18 +15200,15 @@ function openClientePanel(nombreCliente, clienteId){
   const notaFechaEl = document.getElementById('cpanel-nota-fecha');
   if(notaFechaEl) notaFechaEl.value = hoyStr;
   document.getElementById('cpanel-notas-list').innerHTML = `<div style="text-align:center;padding:12px;color:var(--text3);font-size:var(--fs-sm);">Cargando...</div>`;
-  document.getElementById('cpanel-nota-form').hidden=homonimo;
+  document.getElementById('cpanel-nota-form').hidden=false;
+  for(const id of ['cpanel-nota-tipo','cpanel-nota-fecha','cpanel-nota-texto'])document.getElementById(id).disabled=false;
   _clienteNotasNombre='';_clienteNotasActual=[];
-  if(homonimo)document.getElementById('cpanel-notas-list').textContent='El seguimiento por nombre requiere revisión de identidad.';
-  else loadClienteNotas(nombreCliente);
+  loadClienteNotas(nombreCliente);
 
   // Cargar asistencia
   document.getElementById('cpanel-asistencia-stats').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:10px;color:var(--text3);font-size:var(--fs-sm);">Cargando...</div>`;
-  if(homonimo){
-    document.getElementById('cpanel-asistencia-stats').textContent='La asistencia por nombre requiere revisión de identidad.';
-    document.getElementById('cpanel-asistencia-list').replaceChildren();
-    document.getElementById('cpanel-qr-body').textContent='Consulta el QR identificado en el portal personal del socio.';
-  }else loadClienteAsistencia(nombreCliente);
+  loadClienteAsistencia(nombreCliente);
+  if(!qrImgUrl)document.getElementById('cpanel-qr-imagen').textContent='Abre el portal personal para consultar el QR de entrada.';
   if(roleOcultaDinero()){document.getElementById('cpanel-kpis').replaceChildren();document.getElementById('cpanel-historial').textContent='Consulta los movimientos con administración.';}
 
   // Abrir panel
@@ -15261,14 +15216,25 @@ function openClientePanel(nombreCliente, clienteId){
   document.getElementById('cliente-panel-overlay').style.display = 'block';
 }
 
-function imprimirQRCliente(nombre){
-  const win = window.open('', '_blank'); // iOS Safari: abrir antes de cualquier cómputo
-  if(!win){ toast('Permite ventanas emergentes para imprimir el QR.','⚠️'); return; }
-  const kioskoBase = getKioskoUrl();
-  const qrContent  = kioskoBase
-    ? `${kioskoBase}/checkin.html?nombre=${encodeURIComponent(nombre)}`
-    : `MOVE_CHECKIN:${nombre}`;
-  const qrImgUrl  = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrContent)}&bgcolor=ffffff&color=000000&margin=4&qzone=2`;
+function imagenQRPersonal(contenido,tamano){
+  if(!contenido || typeof QRCode==='undefined')return '';
+  const host=document.createElement('div');
+  new QRCode(host,{text:contenido,width:tamano,height:tamano,colorDark:'#000000',colorLight:'#ffffff'});
+  return host.querySelector('canvas')?.toDataURL('image/png') || host.querySelector('img')?.src || '';
+}
+
+function imprimirQRCliente(nombre,clienteId){
+  const ctx=contextoPagoGym();
+  const propios=clientesDB.filter(c=>c.gym_id==null || String(c.gym_id)===String(ctx.vista));
+  const candidatos=propios.filter(c=>CoreClientes.normalizar(c.nombre)===CoreClientes.normalizar(nombre));
+  const socio=clienteId!=null?propios.find(c=>String(c.id)===String(clienteId)):candidatos.length===1?candidatos[0]:null;
+  if(!socio?.qr_token || roleBlocksView('clientes')){toast('Selecciona una ficha con QR personal.');return;}
+  nombre=socio.nombre;
+  const contenido=new URL('/checkin.html?token='+encodeURIComponent(socio.qr_token),location.origin).href;
+  const qrImgUrl=imagenQRPersonal(contenido,300);
+  if(!qrImgUrl){toast('El QR todavía no está disponible. Intenta de nuevo.');return;}
+  const win=window.open('','_blank');
+  if(!win){toast('Permite ventanas emergentes para imprimir el QR.');return;}
   const nombreE = esc(nombre);
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"/>
 <title>QR — ${nombreE}</title>
@@ -15310,17 +15276,16 @@ let _clienteNotasNombre = '';
 
 async function loadClienteAsistencia(nombre){
   const ficha=window._fichaClienteActual;
-  if(!ficha || ficha.homonimo || ficha.nombre!==nombre)return;
+  if(!ficha || ficha.nombre!==nombre || !pagoGymVigente(ficha.ctx))return;
   const vigente=()=>ficha&&window._fichaClienteActual===ficha&&pagoGymVigente(ficha.ctx);
   const statsEl = document.getElementById('cpanel-asistencia-stats');
   const listEl  = document.getElementById('cpanel-asistencia-list');
   if(!statsEl||!listEl) return;
 
   try{
-    const { data, error } = await gf(window.supabaseClient.from('qr_checkins').select('*'))
-      .eq('nombre', nombre)
-      .order('fecha', {ascending:false})
-      .order('created_at', {ascending:false})
+    const { data, error } = await ficha.ctx.db.from('asistencias').select('id,fecha,hora,metodo,created_at')
+      .eq('gym_id',ficha.ctx.vista).eq('cliente_id',ficha.id)
+      .order('fecha', {ascending:false}).order('id', {ascending:false})
       .limit(60);
 
     if(!vigente())return;
@@ -15328,7 +15293,7 @@ async function loadClienteAsistencia(nombre){
 
     const checkins = data||[];
     const hoy = new Date(); hoy.setHours(0,0,0,0);
-    const thisMonth = new Date().toISOString().slice(0,7);
+    const thisMonth = _hoyMX().slice(0,7);
 
     const totalAll  = checkins.length;
     const esteMes   = checkins.filter(c=>(c.fecha||'').startsWith(thisMonth)).length;
@@ -15344,8 +15309,8 @@ async function loadClienteAsistencia(nombre){
 
     // Stat cards
     statsEl.innerHTML = [
-      { label:'Este mes',   val:esteMes,      icon:'', color:'var(--accent)' },
-      { label:'Total clases', val:totalAll,   icon:'', color:'var(--ok)'    },
+      { label:'Este mes · recientes',   val:esteMes,      icon:'', color:'var(--accent)' },
+      { label:'Entradas recientes', val:totalAll,   icon:'', color:'var(--ok)'    },
       { label:'Última visita',val:ultimaLabel, icon:'⏱', color:'var(--warn)'  },
     ].map(s=>`
       <div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 10px 8px;text-align:center;">
@@ -15356,7 +15321,7 @@ async function loadClienteAsistencia(nombre){
     `).join('');
 
     if(!checkins.length){
-      listEl.innerHTML = `<div style="text-align:center;padding:16px;color:var(--text3);font-size:var(--fs-xs);">Sin check-ins registrados vía QR aún.</div>`;
+      listEl.innerHTML = `<div style="text-align:center;padding:16px;color:var(--text3);font-size:var(--fs-xs);">Sin entradas identificadas registradas aún.</div>`;
       return;
     }
 
@@ -15372,7 +15337,7 @@ async function loadClienteAsistencia(nombre){
       const [y,m] = mes.split('-');
       const mesLabel = `${MESES_ES[parseInt(m)-1]} ${y}`;
       const rows = items.map(c=>{
-        const hora = c.created_at ? new Date(c.created_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) : '';
+        const hora = c.hora ? String(c.hora).slice(0,5) : '';
         const fechaFmt = new Date((c.fecha||'')+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short',day:'2-digit',month:'short'});
         return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);">
           <div style="width:24px;height:24px;border-radius:6px;background:var(--accent-bg);display:flex;align-items:center;justify-content:center;font-size:var(--fs-sm);flex-shrink:0;">✓</div>
@@ -15401,13 +15366,27 @@ async function loadClienteAsistencia(nombre){
 
 async function loadClienteNotas(nombre){
   const ficha=window._fichaClienteActual;
-  if(!ficha || ficha.homonimo || ficha.nombre!==nombre)return;
-  _clienteNotasNombre = nombre;
-  const { data, error } = await gf(window.supabaseClient.from('cliente_notas').select('*')).eq('cliente', nombre).order('fecha', {ascending:false}).order('created_at', {ascending:false});
-  if(!ficha||window._fichaClienteActual!==ficha||!pagoGymVigente(ficha.ctx))return;
-  if(error){ console.error('Error cargando notas:', error); if(_handleSessionError(error))return; _clienteNotasActual=[]; }
-  else _clienteNotasActual = data||[];
-  renderClienteNotas();
+  if(!ficha || ficha.nombre!==nombre || !pagoGymVigente(ficha.ctx))return;
+  const vigente=()=>window._fichaClienteActual===ficha && pagoGymVigente(ficha.ctx);
+  _clienteNotasNombre=nombre;_clienteNotasActual=[];
+  try{
+    const notas=[];
+    for(let desde=0;;){
+      const {data,error,count}=await ficha.ctx.db.from('cliente_notas').select('*',{count:'exact'}).eq('gym_id',ficha.ctx.vista)
+        .eq('cliente_id',ficha.id).order('fecha',{ascending:false}).order('id',{ascending:false}).range(desde,desde+199);
+      if(!vigente())return;
+      if(error || !Array.isArray(data))throw Error();
+      notas.push(...data);desde+=data.length;
+      if(!data.length || (count!=null?desde>=count:data.length<200))break;
+    }
+    if(new Set(notas.map(n=>String(n.id))).size!==notas.length)throw Error();
+    _clienteNotasActual=notas;renderClienteNotas();
+    const aviso=document.createElement('p');aviso.className='cliente-secundario';
+    aviso.textContent='Las notas antiguas pendientes de vincular se consultan en Revisar identidad.';
+    document.getElementById('cpanel-notas-list').append(aviso);
+  }catch{
+    if(vigente())document.getElementById('cpanel-notas-list').textContent='No se pudo consultar el seguimiento completo. Vuelve a abrir la ficha para reintentar.';
+  }
 }
 
 function renderClienteNotas(){
@@ -15430,29 +15409,46 @@ function renderClienteNotas(){
 }
 
 async function saveClienteNota(){
-  const tipo  = document.getElementById('cpanel-nota-tipo').value;
-  const fecha = document.getElementById('cpanel-nota-fecha').value;
-  const texto = document.getElementById('cpanel-nota-texto').value.trim();
-  if(!texto){ toast('Escribe una nota antes de guardar','⚠️'); return; }
-  if(!fecha){ toast('Selecciona la fecha','⚠️'); return; }
-
-  const { error } = await window.supabaseClient.from('cliente_notas').insert([withGymId({
-    cliente: _clienteNotasNombre, tipo, fecha, nota: texto
-  })]);
-  if(error){ console.error('Error guardando nota:', error); if(_handleSessionError(error))return; toast('No se pudo guardar','✕'); return; }
-
-  document.getElementById('cpanel-nota-texto').value = '';
-  toast('Nota guardada ✓','📋');
-  await loadClienteNotas(_clienteNotasNombre);
+  const ficha=window._fichaClienteActual;
+  if(!ficha || !pagoGymVigente(ficha.ctx) || roleBlocksView('clientes') || ficha.guardandoNota)return;
+  const tipo=document.getElementById('cpanel-nota-tipo').value;
+  const fecha=document.getElementById('cpanel-nota-fecha').value;
+  const texto=document.getElementById('cpanel-nota-texto').value.trim();
+  if(!texto || !fecha){toast('Escribe una nota y selecciona la fecha.');return;}
+  const contenido=JSON.stringify({tipo,fecha,texto});
+  if(ficha.notaOperacion?.contenido!==contenido)ficha.notaOperacion={contenido,id:crypto.randomUUID()};
+  ficha.guardandoNota=true;
+  for(const id of ['cpanel-nota-tipo','cpanel-nota-fecha','cpanel-nota-texto'])document.getElementById(id).disabled=true;
+  try{
+    const {error}=await ficha.ctx.db.from('cliente_notas').insert([{gym_id:ficha.ctx.vista,cliente_id:ficha.id,cliente:ficha.nombre,tipo,fecha,nota:texto,operacion_id:ficha.notaOperacion.id}]);
+    if(window._fichaClienteActual!==ficha || !pagoGymVigente(ficha.ctx))return;
+    if(error){
+      let confirmada=false;
+      if(error.code==='23505'){
+        const previa=await ficha.ctx.db.from('cliente_notas').select('cliente_id,tipo,fecha,nota').eq('gym_id',ficha.ctx.vista)
+          .eq('operacion_id',ficha.notaOperacion.id).maybeSingle();
+        if(window._fichaClienteActual!==ficha || !pagoGymVigente(ficha.ctx))return;
+        confirmada=!previa.error && String(previa.data?.cliente_id)===String(ficha.id) && previa.data?.tipo===tipo && previa.data?.fecha===fecha && previa.data?.nota===texto;
+      }
+      if(!confirmada){toast('No se pudo confirmar la nota. Conservamos su contenido para reintentar; revisa el seguimiento.');await loadClienteNotas(ficha.nombre);return;}
+    }
+    document.getElementById('cpanel-nota-texto').value='';ficha.notaOperacion=null;
+    for(const id of ['cpanel-nota-tipo','cpanel-nota-fecha','cpanel-nota-texto'])document.getElementById(id).disabled=false;
+    toast('Nota guardada.');await loadClienteNotas(ficha.nombre);
+  }catch{
+    if(window._fichaClienteActual===ficha && pagoGymVigente(ficha.ctx))toast('No se pudo confirmar la nota. Conservamos su contenido para reintentar; revisa el seguimiento.');
+  }finally{ficha.guardandoNota=false;}
 }
 
 async function deleteClienteNota(id){
-  if(!await confirmDialog('¿Eliminar esta nota?', {title:'Eliminar nota', icon:'📝'})) return;
-  const { error } = await window.supabaseClient.from('cliente_notas').delete().eq('id', id);
-  if(error){ console.error('Error eliminando nota:', error); if(_handleSessionError(error))return; toast('No se pudo eliminar la nota ✕'+(error&&error.message?': '+error.message:''),'✕'); return; }
-  _clienteNotasActual = _clienteNotasActual.filter(n=>String(n.id)!==String(id));
-  renderClienteNotas();
-  toast('Nota eliminada','🗑');
+  const ficha=window._fichaClienteActual;
+  if(!ficha || !pagoGymVigente(ficha.ctx) || !_clienteNotasActual.some(n=>String(n.id)===String(id)))return;
+  if(!await confirmDialog('¿Eliminar esta nota?',{title:'Eliminar nota',icon:''}))return;
+  if(window._fichaClienteActual!==ficha || !pagoGymVigente(ficha.ctx))return;
+  const {error}=await ficha.ctx.db.from('cliente_notas').delete().eq('id',id).eq('gym_id',ficha.ctx.vista).eq('cliente_id',ficha.id);
+  if(window._fichaClienteActual!==ficha || !pagoGymVigente(ficha.ctx))return;
+  if(error){toast('No se pudo eliminar la nota.');return;}
+  _clienteNotasActual=_clienteNotasActual.filter(n=>String(n.id)!==String(id));renderClienteNotas();toast('Nota eliminada.');
 }
 
 // ─── WhatsApp en masa ──────────────────────────────────────────────
@@ -15467,18 +15463,18 @@ function abrirRenovacionMasiva(){
   if(fechaEl) fechaEl.value = todayStr;
 
   // Build list of expired + expiring soon clients
-  const nombresSet = new Set([...clientesDB.map(c=>c.nombre).filter(Boolean),...pagos.map(p=>(p.cliente||'').trim()).filter(Boolean)]);
+  const personas=clientesDB.filter(c=>c.gym_id==null||String(c.gym_id)===String(MOVE_GYM_ID));
   const candidatos = [];
-  [...nombresSet].forEach(nombre=>{
-    const ps = pagos.filter(p=>(p.cliente||'').trim()===nombre&&p.vence&&p.vence!=='—'&&p.notas!=='__sin_pago__'&&!esPaseDia(p.plan)).sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
+  personas.forEach(cliRec=>{
+    const nombre=cliRec.nombre;
+    const ps = CoreClientes.historialCliente(cliRec,personas,pagos).filter(p=>p.vence&&p.vence!=='—'&&p.notas!=='__sin_pago__'&&!esPaseDia(p.plan)).sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
     const ult = ps[0]||null;
     if(!ult) return;
     const vDate = new Date(ult.vence+'T12:00:00');
     const diff  = Math.ceil((vDate-hoy)/(1000*60*60*24));
     if(diff > 14) return; // only expired or expiring within 14 days
     const estado = diff < 0 ? 'vencido' : 'por-vencer';
-    const cliRec = clientesDB.find(c=>c.nombre===nombre)||{};
-    candidatos.push({nombre, vence:ult.vence, plan:ult.plan, diff, estado, telefono:cliRec.telefono||ult.telefono||'', clases_totales:ult.clases_totales??null});
+    candidatos.push({cliente_id:cliRec.id,nombre, vence:ult.vence, plan:ult.plan, diff, estado, telefono:cliRec.telefono||ult.telefono||'', clases_totales:ult.clases_totales??null});
   });
 
   candidatos.sort((a,b)=>a.diff-b.diff);
@@ -15560,6 +15556,7 @@ async function ejecutarRenovacionMasiva(){
     const base = (c.vence && c.vence > fecha) ? c.vence : fecha;
     return withGymId({
       cliente:   c.nombre,
+      cliente_id:c.cliente_id,
       monto:     monto,
       fecha:     fecha,
       plan:      plan,
@@ -23334,6 +23331,12 @@ function selectDiscReason(btn){
 // ══════════════════════════════════════════════════════════════════
 async function savePago(){
   _clearPagoErrors();
+  const contexto=contextoPagoGym();
+  const pagoInput=document.getElementById('p-cliente');
+  pagoInput.dataset.operacionId ||= crypto.randomUUID();
+  pagoInput.dataset.altaId ||= crypto.randomUUID();
+  const operacion=pagoInput.dataset.operacionId;
+  const vigente=()=>pagoGymVigente(contexto) && pagoInput.dataset.operacionId===operacion;
   const cliente   = document.getElementById('p-cliente').value.trim();
   const packageId = parseInt(document.getElementById('p-package').value || '0');
   const listPrice = parseInt(document.getElementById('p-list-price').value || '0');
@@ -23341,6 +23344,10 @@ async function savePago(){
   const fecha     = document.getElementById('p-fecha').value;
   const discType  = document.getElementById('p-discount-type').value || null;
   let hasError = false;
+  let clienteId=document.getElementById('p-cliente').dataset.clienteId||null;
+  const seleccionado=clientesDB.find(c=>String(c.id)===String(clienteId) && c.nombre===cliente && (c.gym_id==null||String(c.gym_id)===String(contexto.vista)));
+  if(!seleccionado)clienteId=null;
+
 
   // Validaciones
   if(!cliente){ _pagoFieldErr('p-cliente','El nombre del cliente es obligatorio.'); hasError=true; }
@@ -23379,6 +23386,7 @@ async function savePago(){
   const clienteExiste = !_clienteEsNuevo(cliente);   // misma regla que el buscador
   const esVisitaPaquete = !!(_selectedPackage && esPaseDia(_selectedPackage.name));
   const debeCrearCliente = !!cliente && !clienteExiste && !esVisitaPaquete;
+  if(clienteExiste && !clienteId && !esVisitaPaquete){_pagoFieldErr('p-cliente','Elige al socio en los resultados para confirmar su identidad.');hasError=true;}
   let nuevoEmail = '';
   if(debeCrearCliente){
     // El campo vive dentro del hint; si por lo que sea está oculto, mostrarlo:
@@ -23420,7 +23428,11 @@ async function savePago(){
   // Crear el cliente nuevo ANTES del pago (los triggers de la DB le asignan nº de socio,
   // qr_token y portal_token → ya puede entrar a la app). Si falla, no se registra el pago.
   if(debeCrearCliente){
-    const { error: ecli } = await window.supabaseClient.from('clientes').insert([withGymId({ nombre: cliente, email: nuevoEmail })]);
+    const {data:creado,error:ecli}=await contexto.db.rpc('core_alta_persona',{
+      p_gym:contexto.vista,p_operacion:document.getElementById('p-cliente').dataset.altaId,
+      p_tipo:'cliente',p_nombre:cliente,p_email:nuevoEmail,p_telefono:'',p_lead:null,p_existente:null
+    });
+    if(!vigente()){setBtnLoading(btn,false);return;}
     if(ecli){
       setBtnLoading(btn, false);
       if(_handleSessionError(ecli)) return;
@@ -23430,6 +23442,9 @@ async function savePago(){
       else toast('No se pudo registrar al cliente: ' + m, '✕');
       return;
     }
+    if(!creado?.id){setBtnLoading(btn,false);toast('Revisa la ficha existente antes de registrar el pago.');return;}
+    clienteId=creado.id;
+    document.getElementById('p-cliente').dataset.clienteId=clienteId;
   }
 
   // Vencimiento: la columna es NOT NULL. Si el campo quedó vacío (p.ej. se eligió el
@@ -23445,6 +23460,8 @@ async function savePago(){
   // Payload v2 (incluye legacy fields para no romper otras partes del admin)
   const payload = {
     cliente,
+    cliente_id:clienteId,
+    operacion_id:document.getElementById('p-cliente').dataset.operacionId,
     package_id: packageId,
     list_price_mxn: listPrice,
     applied_price_mxn: Math.round(applied),
@@ -23461,7 +23478,16 @@ async function savePago(){
     ...(hasClases ? { clases_totales, clases_usadas } : {}),
   };
 
-  const { error } = await window.supabaseClient.from('pagos').insert([withGymId(payload)]);
+  let {error}=await contexto.db.from('pagos').insert([{...payload,gym_id:contexto.vista}]);
+  if(error?.code==='23505'){
+    const {data:previo,error:consultaError}=await contexto.db.from('pagos').select('cliente_id,package_id,monto,fecha,vence,metodo,notas,clases_totales,clases_usadas')
+      .eq('gym_id',contexto.vista).eq('operacion_id',payload.operacion_id).maybeSingle();
+    const igual=previo && ['cliente_id','package_id','monto','fecha','vence','metodo','notas'].every(k=>String(previo[k]??'')===String(payload[k]??'')) &&
+      Number(previo.clases_totales||0)===Number(payload.clases_totales||0) && Number(previo.clases_usadas||0)===Number(payload.clases_usadas||0);
+    if(!consultaError && igual)error=null;
+    else error={message:'Este intento ya tiene un pago registrado. Revisa Pagos antes de iniciar otro cobro.'};
+  }
+  if(!vigente()){setBtnLoading(btn,false);return;}
   setBtnLoading(btn, false);
   if(error){
     console.error('Error guardando pago v2:', error); if(_handleSessionError(error))return;
@@ -23479,6 +23505,7 @@ async function savePago(){
   const plEl = document.getElementById('pagos-list');
   if(plEl) plEl.innerHTML = `<div style="padding:12px 0;">${[1,2,3,4,5].map(()=>`<div style="height:48px;margin-bottom:8px;border-radius:12px;background:linear-gradient(90deg,var(--card) 25%,rgba(255,255,255,.06) 50%,var(--card) 75%);background-size:600px 100%;animation:skshimmer 1.4s ease-in-out infinite;"></div>`).join('')}</div>`;
   await Promise.all([loadPagosFromSupabase(), loadClientesFromSupabase()]);
+  if(!vigente())return;
   closeModal('pago');
 
   // Reset modal
@@ -23756,10 +23783,12 @@ async function descontarClase(id, btn){
   // aviso, descontar manual además = 2 clases por 1 visita.
   let _yaCheckin = false;
   try {
-    const _cli = clientesDB.find(c=>c.nombre===p.cliente);
+    const propios=clientesDB.filter(c=>c.gym_id==null || String(c.gym_id)===String(ctx.vista));
+    const coincidencias=propios.filter(c=>CoreClientes.normalizar(c.nombre)===CoreClientes.normalizar(p.cliente));
+    const _cli=p.cliente_id!=null?propios.find(c=>String(c.id)===String(p.cliente_id)):coincidencias.length===1?coincidencias[0]:null;
     if(_cli && _cli.id){
-      const { data } = await window.supabaseClient.from('asistencias')
-        .select('id').eq('cliente_id', _cli.id).eq('fecha', _hoyMX()).limit(1);
+      const { data } = await ctx.db.from('asistencias')
+        .select('id').eq('gym_id',ctx.vista).eq('cliente_id', _cli.id).eq('fecha', _hoyMX()).limit(1);
       _yaCheckin = !!(data && data.length);
     }
   } catch(_){}
@@ -26946,7 +26975,7 @@ async function loadQRCheckinsHoy(){
     }
     el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:7px;padding:4px 0;">
       ${checkins.map(c=>{
-        const hora = c.created_at ? new Date(c.created_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) : '';
+        const hora = c.hora ? String(c.hora).slice(0,5) : '';
         return `<div style="display:flex;align-items:center;gap:7px;padding:6px 12px;background:color-mix(in srgb, var(--accent) 7%, transparent);border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);border-radius:8px;">
           <span style="font-size:var(--fs-base);">✓</span>
           <div>
@@ -27461,6 +27490,12 @@ async function abrirDetalleClase(horarioId,hora,tipo,coach,cupo,baseId=null){
     </div>`;
 
   await loadDetalleClase(horarioId,hora,tipo,cupo);
+  const pendiente=window._reservaPersonaPendiente;
+  if(pendiente && pagoGymVigente(pendiente.ctx)){
+    const input=document.getElementById('asist-add-input');
+    if(input){input.value=pendiente.cliente.nombre;_detalleSearch(input.value);}
+  }else window._reservaPersonaPendiente=null;
+
 }
 
 // Search helper — uses window._dc to avoid string-escaping issues in inline handlers
@@ -28194,20 +28229,32 @@ async function _paqueteCortesia(gymId){
 // Registra la clase sin cobro como un pago de $0. Deja rastro de POR QUÉ esa
 // persona entra a la clase sin haber pagado, sin inflar ingresos (monto 0).
 // Idempotente: si ya tiene una cortesía para esa fecha no crea otra.
-async function _pagoCortesia(nombre, fechaClase, gymId){
+async function operacionPagoClase(gymId,clienteId,fechaClase,paquete){
+  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(['velum.clase',gymId,clienteId,fechaClase,paquete].join('/')))).slice(0,16);
+  bytes[6]=(bytes[6]&15)|80;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+async function _pagoCortesia(nombre, fechaClase, gymId, clienteId){
+  if(!clienteId)return null;
+  const operacion=await operacionPagoClase(gymId,clienteId,fechaClase,'cortesia');
   const { data:ya } = await window.supabaseClient.from('pagos')
-    .select('id').eq('gym_id',gymId).eq('cliente',nombre)
+    .select('id').eq('gym_id',gymId).eq('cliente_id',clienteId)
     .eq('vence',fechaClase).eq('monto',0).limit(1);
   if(ya && ya.length) return ya[0].id;
   const pkgId = await _paqueteCortesia(gymId);
   if(!pkgId) return null;
   const { data, error } = await window.supabaseClient.from('pagos').insert({
-    gym_id: gymId, cliente: nombre, monto: 0,
+    gym_id: gymId, cliente_id:clienteId, operacion_id:operacion, cliente: nombre, monto: 0,
     fecha: _hoyMX(), plan: 'Clase de cortesía', metodo: 'Otro',
     vence: fechaClase, notas: 'Reserva del enlace público sin cobro',
     clases_totales: 1, clases_usadas: 0, package_id: pkgId,
     list_price_mxn: 0, applied_price_mxn: 0, source: 'storefront'
   }).select('id').single();
+  if(error?.code==='23505'){
+    const previo=await window.supabaseClient.from('pagos').select('id').eq('gym_id',gymId).eq('operacion_id',operacion).maybeSingle();
+    return previo.error?null:previo.data?.id||null;
+  }
   if(error){ console.warn('cortesía:', error.message); return null; }
   return data.id;
 }
@@ -28215,9 +28262,19 @@ async function _pagoCortesia(nombre, fechaClase, gymId){
 // Da de alta la ficha del prospecto (o reusa la que ya exista con ese nombre).
 async function _prospectoACliente(pr, gymId){
   const nombre = (pr.visitor_name||'').trim();
-  const clave = n => String(n||'').trim().toLowerCase();
-  let cli = (clientesDB||[]).find(c => clave(c.nombre) === clave(nombre));
-  if(cli) return cli;
+  const contexto=contextoPagoGym();
+  if(String(contexto.vista)!==String(gymId))return null;
+  const correo=String(pr.visitor_email||'').trim().toLowerCase();
+  const telefono=String(pr.visitor_phone||'').replace(/\D/g,'');
+  const candidatos=clientesDB.filter(c=>(c.gym_id==null||String(c.gym_id)===String(gymId)) &&
+    ((correo && String(c.email||'').trim().toLowerCase()===correo) ||
+    (telefono.length>=7 && String(c.telefono||'').replace(/\D/g,'')===telefono)));
+  if(candidatos.length>1){toast('Hay varias fichas con ese contacto. Revisa su identidad antes de reservar.');return null;}
+  if(candidatos.length===1){
+    const cli=candidatos[0];
+    if(!await confirmDialog('¿Usar la ficha de '+cli.nombre+' · Socio '+(cli.numero_cliente??cli.id)+'?',{title:'Confirmar identidad',confirmText:'Usar esta ficha',danger:false}))return null;
+    return pagoGymVigente(contexto)?cli:null;
+  }
   const nuevo = { nombre, gym_id: gymId };
   if(pr.visitor_phone) nuevo.telefono = String(pr.visitor_phone).trim();
   if(pr.visitor_email) nuevo.email = (typeof limpiarEmail==='function') ? limpiarEmail(pr.visitor_email) : String(pr.visitor_email).trim().toLowerCase();
@@ -28255,7 +28312,7 @@ async function _prospectoConvertir(idx, estado){
   // La cortesía va ANTES de la reserva: agregarClienteAClase avisa de "membresía
   // vencida" si no encuentra ningún pago, y ese aviso aquí sobra.
   const fechaClase = (typeof _asistFechaSel==='function' ? _asistFechaSel() : _hoyMX());
-  await _pagoCortesia(cli.nombre, fechaClase, gymId);
+  await _pagoCortesia(cli.nombre, fechaClase, gymId, cli.id);
   if(typeof loadPagosFromSupabase==='function'){ try{ await loadPagosFromSupabase(); }catch(_){} }
 
   await agregarClienteAClase(cli.id, cli.nombre, ctx.horarioId, ctx.hora, ctx.tipo, estado);
@@ -28390,20 +28447,26 @@ function _visitaCobroCambio(){
 }
 // Pago real de la clase muestra con el paquete elegido. Idempotente por persona,
 // paquete y fecha de la clase (un doble clic no cobra dos veces).
-async function _pagoClaseMuestra(nombre, fechaClase, gymId, pk, metodo){
+async function _pagoClaseMuestra(nombre, fechaClase, gymId, pk, metodo, clienteId){
+  if(!clienteId)return null;
+  const operacion=await operacionPagoClase(gymId,clienteId,fechaClase,pk.id);
   const { data:ya } = await window.supabaseClient.from('pagos')
-    .select('id').eq('gym_id',gymId).eq('cliente',nombre)
+    .select('id').eq('gym_id',gymId).eq('cliente_id',clienteId)
     .eq('package_id',pk.id).eq('vence',fechaClase).limit(1);
   if(ya && ya.length) return ya[0].id;
   const precio = Number(pk.price_mxn)||0;
   const { data, error } = await window.supabaseClient.from('pagos').insert({
-    gym_id: gymId, cliente: nombre, monto: precio,
+    gym_id: gymId, cliente_id:clienteId, operacion_id:operacion, cliente: nombre, monto: precio,
     fecha: _hoyMX(), plan: pk.name, metodo: metodo || 'Efectivo',
     vence: fechaClase, notas: 'Clase muestra',
     clases_totales: pk.unlimited_classes ? null : (pk.num_classes || 1), clases_usadas: 0,
     package_id: pk.id, list_price_mxn: Math.round(precio), applied_price_mxn: Math.round(precio),
     source: 'admin'
   }).select('id').single();
+  if(error?.code==='23505'){
+    const previo=await window.supabaseClient.from('pagos').select('id').eq('gym_id',gymId).eq('operacion_id',operacion).maybeSingle();
+    return previo.error?null:previo.data?.id||null;
+  }
   if(error){ if(_handleSessionError(error)) return null; toast('No se pudo registrar el pago: '+(error.message||''),'✕',6000); return null; }
   return data.id;
 }
@@ -28462,10 +28525,10 @@ async function _guardarVisita(estado){
     const cobro = document.getElementById('vis-cobro')?.value || 'cortesia';
     const pk = _visPaquetes.find(p=>String(p.id)===cobro);
     if(pk){
-      const pid = await _pagoClaseMuestra(cli.nombre, fechaClase, gymId, pk, document.getElementById('vis-metodo')?.value);
+      const pid = await _pagoClaseMuestra(cli.nombre, fechaClase, gymId, pk, document.getElementById('vis-metodo')?.value, cli.id);
       if(!pid) return;
     } else {
-      await _pagoCortesia(cli.nombre, fechaClase, gymId);
+      await _pagoCortesia(cli.nombre, fechaClase, gymId, cli.id);
     }
     _visitaRecordarCobro(gymId, pk ? pk.id : 'cortesia');
     if(typeof loadPagosFromSupabase==='function'){ try{ await loadPagosFromSupabase(); }catch(_){} }
@@ -29565,7 +29628,7 @@ function _cblFillPaquetes(){
 }
 
 // Punto de entrada del wizard. `nombre` opcional = cliente preseleccionado.
-function openCobrarLink(nombre=''){ return CoreCobros.create(nombre); }
+function openCobrarLink(nombre='',clienteId=null){ return CoreCobros.create(nombre,false,'',null,clienteId); }
 
 wizRegister('cobrar-link', {
   labels: {1:'Cliente', 2:'Cobro', 3:'Generar y enviar'},
