@@ -1,6 +1,6 @@
 # Jornada de recepción: verificación y decisiones
 
-2026-12-02. SPEC aprobada; implementación local, pendiente de autorización para publicar.
+2026-12-02. SPEC aprobada; implementación verificada; Roy autorizó el push y la publicación («Sí autorizo»).
 
 ## Resultado
 
