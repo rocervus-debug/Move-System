@@ -32,6 +32,31 @@ window.CoreClientes=(()=>{
     const homonimo=personas.filter(c=>normalizar(c.nombre)===normalizar(cliente.nombre)).length>1;
     return homonimo && compras.some(p=>p.cliente_id==null && p.notas!=='__sin_pago__' && normalizar(p.cliente)===normalizar(cliente.nombre));
   }
+  // Instantánea común para Inicio y Clientes; un dato incompleto nunca equivale a cero.
+  async function consultar(ctx,lecturaVigente=()=>true){
+    const vigente=()=>pagoGymVigente(ctx) && lecturaVigente();
+    const fecha=_hoyMX();
+    const listo=c=>c?.gym===MOVE_GYM_ID && c.user===currentUser && c.token===currentUser?.jwt;
+    if(!vigente() || !listo(contextoClientesInicio) || !listo(contextoPagosInicio))throw Error('Directorio por confirmar');
+    const sede=f=>f.gym_id==null || String(f.gym_id)===String(ctx.vista);
+    const personas=clientesDB.filter(sede),compras=pagos.filter(sede),estados={};
+    let parcial=false;
+    for(let pos=0;pos<personas.length;pos+=100){
+      const ids=personas.slice(pos,pos+100).map(c=>c.id);
+      try{
+        const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:fecha});
+        if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
+        if(error || !Array.isArray(data)){parcial=true;continue;}
+        for(const row of data)if(ids.some(id=>String(id)===String(row.cliente_id)))estados[row.cliente_id]=row;
+      }catch(error){if(!vigente() || fecha!==_hoyMX())throw error;parcial=true;}
+    }
+    if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
+    const filas=personas.map(c=>{
+      const hist=historialCliente(c,personas,compras),homonimo=identidadPendiente(c,personas,compras);
+      return {...c,...estado(c,homonimo?null:estados[c.id],hist,fecha),historial:hist,homonimo};
+    });
+    return {filas,fecha,parcial:parcial||filas.some(f=>f.estado==='por-confirmar')};
+  }
   function coincideFiltro(fila,filtro){
     if(filtro==='todos')return true;
     if(filtro==='activo')return ['activo','por-vencer'].includes(fila.estado);
@@ -132,5 +157,5 @@ window.CoreClientes=(()=>{
     b.onclick=async()=>{b.disabled=true;if(directorio)await loadClientesFromSupabase();await loadPagosFromSupabase();await loadLeadsFromSupabase();render();};
     root.append(' ',b);
   }
-  return {normalizar,estado,historialCliente,identidadPendiente,coincideFiltro,render};
+  return {normalizar,estado,historialCliente,identidadPendiente,coincideFiltro,consultar,render};
 })();

@@ -21,9 +21,29 @@ window.CoreSeguimiento=(()=>{
   function renovaciones(personas,compras,estados,hoy){
     return personas.flatMap(c=>{
       const hist=CoreClientes.historialCliente(c,personas,compras);
-      const e=CoreClientes.estado(c,estados[c.id],hist,hoy);
+      const e=CoreClientes.estado(c,CoreClientes.identidadPendiente(c,personas,compras)?null:estados[c.id],hist,hoy);
       return e.estado==='por-vencer' && e.vence?[{cliente_id:c.id,lead_id:null,tipo:'renovacion',fecha:hoy,ciclo:e.vence,estado:'pendiente',nombre:c.nombre,telefono:c.telefono,nota:'Vence '+fmtDate(e.vence)}]:[];
     });
+  }
+  function pendientesHoy(guardados,filas,hoy){
+    const renovaciones=filas.filter(c=>c.estado==='por-vencer' && c.vence).map(c=>{
+      const base={cliente_id:c.id,numero_cliente:c.numero_cliente,lead_id:null,tipo:'renovacion',fecha:hoy,ciclo:c.vence,estado:'pendiente',nombre:c.nombre,nota:'Vence '+fmtDate(c.vence)};
+      const previa=guardados.find(s=>String(s.cliente_id)===String(c.id)&&s.tipo==='renovacion'&&s.ciclo===c.vence);
+      return previa?{...base,...previa}:base;
+    });
+    return [...guardados.filter(s=>s.tipo!=='renovacion'),...renovaciones]
+      .filter(s=>s.estado==='pendiente' && s.fecha && s.fecha<=hoy)
+      .sort((a,b)=>a.fecha.localeCompare(b.fecha)||String(a.nombre).localeCompare(String(b.nombre)));
+  }
+  async function consultarHoy(ctx,filas,hoy){
+    if(!permitido())return [];
+    return pendientesHoy(await leer(ctx,'core_seguimiento_lista',{p_gym:ctx.vista}),filas,hoy);
+  }
+  function atender(task,onSaved){
+    if(!permitido())return;
+    if(task.tipo==='renovacion')CoreAlta.continuarCliente?.(task.cliente_id,'cobrar');
+    else if(task.tipo==='prueba')CoreAlta.continuarPrueba?.(task.lead_id,task.cliente_convertido);
+    else programar({...task,accion:'contactado',onSaved});
   }
   async function abrir(){
     if(!permitido())return;
@@ -39,8 +59,8 @@ window.CoreSeguimiento=(()=>{
         if(!vigente())return;
         await Promise.all([loadClientesFromSupabase(),loadPagosFromSupabase(),loadLeadsFromSupabase()]);
         if(!vigente())return;
-        const listo=typeof contextoClientesInicio!=='undefined' && contextoClientesInicio?.user===currentUser && contextoClientesInicio?.gym===MOVE_GYM_ID &&
-          typeof contextoPagosInicio!=='undefined' && contextoPagosInicio?.user===currentUser && contextoPagosInicio?.gym===MOVE_GYM_ID;
+        const listo=typeof contextoClientesInicio!=='undefined' && contextoClientesInicio?.user===currentUser && contextoClientesInicio?.gym===MOVE_GYM_ID && contextoClientesInicio?.token===currentUser?.jwt &&
+          typeof contextoPagosInicio!=='undefined' && contextoPagosInicio?.user===currentUser && contextoPagosInicio?.gym===MOVE_GYM_ID && contextoPagosInicio?.token===currentUser?.jwt;
         const personas=clientesDB.filter(c=>c.gym_id==null||String(c.gym_id)===String(ctx.vista));
         const estados={};let parcial=!listo;
         if(listo)for(let pos=0;pos<personas.length;pos+=100){
@@ -119,5 +139,5 @@ window.CoreSeguimiento=(()=>{
       finally{busy=false;if(vigente())save.disabled=false;}
     };
   }
-  return {abrir,programar,renovaciones};
+  return {abrir,programar,renovaciones,pendientesHoy,consultarHoy,atender};
 })();

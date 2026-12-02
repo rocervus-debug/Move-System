@@ -1,4 +1,15 @@
 # VELUM — Tablero de seguimiento
+
+## Corte vigente · Jornada de recepción · 2 diciembre 2026
+
+- [x] SPEC aprobada por Roy: `specs/2026-12-02_jornada_recepcion.md`.
+- [x] Reportes y exportaciones separan socios por ID, conservan pagos pendientes de vincular y evitan confundir pagos mensuales con bajas.
+- [x] Asistencia reúne búsqueda por socio, plan y reservas; llegada con protección de doble clic, contexto y actualización concurrente.
+- [x] Inicio usa siete días como Clientes y presenta pendientes de hoy/atrasados con acciones directas. Estados desconocidos nunca se muestran como cero confirmado.
+- [x] Verificación de este corte: 142 pruebas automatizadas, sintaxis JS/inline, preview 390/1440 y jornada SQL en staging con rollback. Detalle en `specs/2026-12-02_jornada_verificacion.md`.
+- [ ] Publicación pendiente de autorización específica de Roy; no se han desplegado estos cambios. Sin migraciones ni cambios de funciones Edge.
+- Reconciliación del corte anterior: PR #31 quedó integrado en `2a248ac`; su publicación se verificó en `.context/clientes-siguiente/PUBLICACION.md` del workspace padre. Las notas históricas inferiores no sustituyen este estado.
+
 Última actualización: 2026-07-06 (2ª pasada) · Lo mantiene: NÚCLEO
 
 > Reconciliado contra git log + estado de sesión (el tablero anterior estaba al 17-jun).
