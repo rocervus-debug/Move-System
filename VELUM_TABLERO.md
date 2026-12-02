@@ -1,5 +1,13 @@
 # VELUM — Tablero de seguimiento
 
+## Corte vigente · Recorrido del cliente · 2 diciembre 2026
+
+- [x] SPEC aprobada por Roy: `specs/2026-12-02_recorrido_cliente.md`.
+- [x] Implementado: regreso del pago comprobado, cupos coherentes, salida de espera y checkout sin respuestas obsoletas.
+- [x] VERIFY: 173 pruebas, sintaxis y preview móvil/escritorio; revisión independiente ESCUDO/CENTINELA sin P0/P1 nuevos. Detalle y límites: `specs/2026-12-02_recorrido_verificacion.md`.
+- [ ] Publicación web requiere autorización específica después de revisión. App nativa pendiente de build y dispositivo físico.
+
+
 ## Corte vigente · Cobrar y renovar con contexto · 2 diciembre 2026
 
 - [x] SPEC aprobada por Roy: `specs/2026-12-02_cobros_contexto.md`.
@@ -7,7 +15,7 @@
 - [x] Registro manual compara cobertura actual y compra nueva; explica fecha de pago/vencimiento, clases y ausencia de cobro automático. Los campos se bloquean durante el guardado y los resultados tardíos conservan confirmación explícita.
 - [x] Enlaces muestran cobertura, condiciones del paquete y mensualidad existente; la generación permanece pendiente de pago. Un resultado incierto dirige a revisar movimientos antes de crear otro.
 - [x] 155 pruebas automatizadas, sintaxis de cinco módulos/nueve scripts inline, preview390/1440 y revisión independiente ESCUDO/CENTINELA sin hallazgos abiertos. Detalle `specs/2026-12-02_cobros_verificacion.md`.
-- [~] Publicación autorizada por Roy («Sí dale»); envío e integración en curso. No hay cambios backend, RLS ni migraciones.
+- [x] Publicado con autorización de Roy en PR33 / `e615e3d`; nueve archivos públicos idénticos y carga sin errores. Evidencia workspace padre `.context/cobros-renovaciones/PUBLICACION.md`. Sin cambios backend, RLS ni migraciones.
 - Corte anterior Jornada: PR32 integrado en `f2517c7`; publicación verificada en https://myvelum.app/app, ocho archivos idénticos y carga sin errores. Evidencia workspace padre `.context/jornada-recepcion/PUBLICACION.md`.
 
 

@@ -1288,7 +1288,8 @@ function sfIrAPagarReserva(){
 
 function sfAvisoReservaPendiente(){
   const host = document.getElementById('p-planes');
-  if (!host || !_sfReservaPendiente) return;
+  if (!host) return;
+  if (!_sfReservaPendiente){ document.getElementById('sf-aviso-reserva')?.remove(); return; }
   let aviso = document.getElementById('sf-aviso-reserva');
   if (!aviso){
     aviso = document.createElement('div');
@@ -1296,7 +1297,7 @@ function sfAvisoReservaPendiente(){
     aviso.style.cssText = 'margin:0 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb, var(--accent) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);font-size:14px;line-height:1.5;color:var(--text-1);';
     host.insertBefore(aviso, host.firstChild);
   }
-  aviso.innerHTML = `Estás apartando <strong>${escapeHtml(_sfReservaPendiente.etiqueta || 'tu clase')}</strong> — elige tu paquete para confirmar el lugar.`;
+  aviso.innerHTML = `Clase elegida: <strong>${escapeHtml(_sfReservaPendiente.etiqueta || 'tu clase')}</strong> · ${escapeHtml(_sfReservaPendiente.fecha || '')}. El lugar se confirma después del pago, sujeto a disponibilidad.`;
   aviso.style.display = '';
 }
 
@@ -1697,6 +1698,8 @@ function dismissPromo(){
   try { localStorage.setItem('velum_promo_dismissed_' + getSlug(), '1'); } catch(_) {}
 }
 
+let _sfCheckoutActual = null;
+
 function onPackageClick(listingId, packageId, priceMxn, pkgName, recurring){
   recurring = !!recurring;
   // Stripe rechaza cobros de $0 (monto mínimo). Un plan gratis se pide como lead.
@@ -1706,14 +1709,16 @@ function onPackageClick(listingId, packageId, priceMxn, pkgName, recurring){
   }
   const paquete=(SF_DATA?.packages||[]).find(p=>String(p.listing_id)===String(listingId) && String(p.package_id)===String(packageId));
   // Abrir modal de checkout
-  closeCheckoutModal();
+  closeCheckoutModal(false);
+  const intento = { packageId, slug: getSlug(), reserva: _sfReservaPendiente ? {..._sfReservaPendiente} : null, revision: 0, busy: false };
+  _sfCheckoutActual = intento;
   const modal = document.createElement('div');
   modal.id = 'sf-checkout-modal';
   modal.className = 'modal-overlay open';
   modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true'); modal.setAttribute('aria-label', recurring ? 'Suscripción' : 'Compra de paquete');
-  modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;';
   modal.innerHTML = `
-    <div style="background:rgba(53,58,60,.96);border:1px solid rgba(93,202,165,.25);border-radius:16px;max-width:420px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:inherit;color:#fff;">
+    <div style="background:rgba(53,58,60,.96);border:1px solid rgba(93,202,165,.25);border-radius:16px;max-width:420px;width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:inherit;color:#fff;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
         <div>
           <div style="font-size:11px;color:rgba(255,255,255,.5);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;">${recurring ? 'Suscribirme' : 'Comprar paquete'}</div>
@@ -1722,6 +1727,11 @@ function onPackageClick(listingId, packageId, priceMxn, pkgName, recurring){
         </div>
         <button onclick="closeCheckoutModal()" aria-label="Cerrar" title="Cerrar" style="background:rgba(255,255,255,.06);border:none;color:#fff;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;">×</button>
       </div>
+      ${intento.reserva ? `<div id="co-reserva" style="padding:12px;border:1px solid rgba(93,202,165,.35);border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.5;">
+        <strong>Clase elegida</strong><br>${escapeHtml(intento.reserva.etiqueta || 'Tu clase')} · ${escapeHtml(intento.reserva.fecha || '')}
+        <p style="margin:6px 0;">El lugar se confirma después del pago, sujeto a disponibilidad.</p>
+        <button type="button" onclick="sfQuitarClaseCheckout()" style="background:none;border:0;padding:6px 0;color:#82DEC0;text-decoration:underline;cursor:pointer;">Quitar clase y comprar sólo el paquete</button>
+      </div>` : ''}
       <div style="height:1px;background:rgba(255,255,255,.08);margin:6px 0 16px;"></div>
       <p style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:14px;line-height:1.5;">${recurring ? 'Registra tu tarjeta una vez. Se te cobrará automáticamente cada mes y puedes cancelar cuando quieras.' : 'Llena tus datos para continuar al pago seguro con Stripe.'}</p>
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -1748,7 +1758,7 @@ function onPackageClick(listingId, packageId, priceMxn, pkgName, recurring){
     </div>
   `;
   document.body.appendChild(modal);
-  setTimeout(() => document.getElementById('co-name')?.focus(), 100);
+  setTimeout(() => { if (_sfCheckoutActual === intento) document.getElementById('co-name')?.focus(); }, 100);
   // Track GA/Pixel
   try {
     if (window.fbq) window.fbq('track', 'InitiateCheckout', { content_ids: [packageId], value: priceMxn, currency: 'MXN' });
@@ -1756,12 +1766,46 @@ function onPackageClick(listingId, packageId, priceMxn, pkgName, recurring){
   } catch(_){}
 }
 
-function closeCheckoutModal(){
+function closeCheckoutModal(descartarClase = true){
+  _sfCheckoutActual = null;
+  if (descartarClase){ _sfReservaPendiente = null; sfAvisoReservaPendiente(); }
   const m = document.getElementById('sf-checkout-modal');
   if (m) m.remove();
 }
 
+function sfQuitarClaseCheckout(){
+  const intento = _sfCheckoutActual;
+  if (!intento) return;
+  // Cambiar la selección invalida incluso una respuesta que ya viene en camino.
+  intento.revision++;
+  intento.reserva = null;
+  intento.busy = false;
+  _sfReservaPendiente = null;
+  sfAvisoReservaPendiente();
+  document.getElementById('co-reserva')?.remove();
+  const btn = document.getElementById('co-submit');
+  if (btn){ btn.disabled = false; if (intento.submitLabel) btn.textContent = intento.submitLabel; }
+}
+
+function sfMostrarRegresoCancelado(){
+  if (new URLSearchParams(location.search).get('canceled') !== '1') return;
+  const host = document.getElementById('p-planes');
+  if (!host || document.getElementById('sf-pago-interrumpido')) return;
+  const aviso = document.createElement('div');
+  aviso.id = 'sf-pago-interrumpido';
+  aviso.setAttribute('role', 'status');
+  aviso.style.cssText = 'padding:16px;margin-bottom:16px;border:1px solid var(--accent);border-radius:12px;line-height:1.5;';
+  aviso.innerHTML = '<strong>Volviste sin completar este paso de pago</strong><p>No podemos confirmar un cobro desde esta pantalla. Si ya recibiste un recibo, revisa tu portal antes de volver a pagar.</p><p>Para retomar, elige de nuevo tu paquete y, si quieres reservar, selecciona también la clase.</p><button type="button" class="pkg-cta" onclick="sfTab(\'planes\')">Elegir paquete</button>';
+  host.insertBefore(aviso, host.firstChild);
+  sfTab('planes');
+}
+
 async function submitCheckout(packageId){
+  const intento = _sfCheckoutActual;
+  if (!intento || intento.packageId !== packageId || intento.busy) return;
+  const revision = intento.revision;
+  const vigente = () => _sfCheckoutActual === intento && intento.revision === revision && intento.slug === getSlug();
+  if (!vigente()) return;
   const name = document.getElementById('co-name')?.value?.trim() || '';
   const email = document.getElementById('co-email')?.value?.trim() || '';
   const phone = document.getElementById('co-phone')?.value?.trim() || '';
@@ -1771,15 +1815,13 @@ async function submitCheckout(packageId){
   if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) { errEl.textContent = 'Email inválido.'; return; }
   errEl.textContent = '';
   const submitLabel=btn.textContent;
+  intento.submitLabel = submitLabel;
+  intento.busy = true;
   btn.disabled = true;
   btn.textContent = 'Procesando…';
 
-  // Slug puede venir como ?slug=X (query string) o del pathname /g/X
-  let slug = new URLSearchParams(location.search).get('slug') || '';
-  if (!slug) {
-    const m = location.pathname.match(/\/g\/([a-z0-9-]+)/i);
-    if (m) slug = m[1];
-  }
+  // El gym pertenece al intento que abrió este resumen, no a una URL posterior.
+  const slug = intento.slug;
   const sessionId = (typeof _iaSessionId !== 'undefined' && _iaSessionId) ? _iaSessionId : '';
 
   try {
@@ -1792,12 +1834,14 @@ async function submitCheckout(packageId){
         session_id: sessionId,
         // Clase que se está reservando: al confirmarse el pago, el webhook crea
         // la reserva y ocupa el lugar.
-        horario_id: (_sfReservaPendiente && _sfReservaPendiente.horario_id) || null,
-        fecha: (_sfReservaPendiente && _sfReservaPendiente.fecha) || null,
+        horario_id: (intento.reserva && intento.reserva.horario_id) || null,
+        fecha: (intento.reserva && intento.reserva.fecha) || null,
       })
     });
     const data = await res.json();
+    if (!vigente()) return;
     if (!res.ok || !data.checkout_url) {
+      intento.busy = false;
       errEl.textContent = data.error || 'No se pudo iniciar el pago.';
       btn.disabled = false; btn.textContent = submitLabel;
       return;
@@ -1805,6 +1849,8 @@ async function submitCheckout(packageId){
     // Redirigir a Stripe Checkout
     window.location.href = data.checkout_url;
   } catch (e) {
+    if (!vigente()) return;
+    intento.busy = false;
     console.error('submitCheckout:', e);
     errEl.textContent = 'Error de conexión. Intenta de nuevo.';
     btn.disabled = false; btn.textContent = submitLabel;
@@ -2267,6 +2313,7 @@ async function load(){
     injectTracking(data.gym.meta_pixel_id, data.gym.google_tag_id);
     _verticalizeStorefront(data.gym && data.gym.vertical);   // recovery: clases→sesiones, reservar→agendar/cita
     showApp();
+    sfMostrarRegresoCancelado();
     // Activar después del showApp para que elementos existan
     requestAnimationFrame(() => {
       initScrollReveal();
