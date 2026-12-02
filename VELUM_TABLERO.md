@@ -73,5 +73,5 @@
 
 - Implementación aprobada por Roy después de preview y SPEC. Clientes reúne directorio y Prospectos; conserva historial comercial, rutas antiguas, acciones de ficha y estados por identidad. Por vencer usa siete días. Homónimos con historial ambiguo muestran revisión de identidad y bloquean formularios heredados por nombre.
 - Verificación local con 104 pruebas, sintaxis JS/inline, navegador móvil/escritorio, directorio de 125 personas, búsqueda/paginación y descarte de respuestas al cambiar sede. Evidencia del workspace padre en .context/clientes-unificados.
-- Preparado para revisión y autorización de publicación. No requiere migraciones ni cambios de datos.
+- Publicación autorizada por Roy. Entrega en PR #30, con verificación de archivos públicos después de integrar. No requiere migraciones ni cambios de datos.
 - Aprendizaje. estado_paquetes_lista informa vence del paquete, no de la membresía, y aún vincula parte del historial por nombre. El estado de homónimos exige resolver identidad; reintentar consultas no corrige ese caso.
