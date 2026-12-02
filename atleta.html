@@ -1514,15 +1514,15 @@ body::before{
   background:linear-gradient(180deg,rgba(255,255,255,.1) 0%,transparent 60%);
   pointer-events:none;
 }
-/* Payment status */
+/* Estado de la compra al volver de Stripe. */
 .payment-success-banner{
-  margin:0 16px 20px;padding:16px;
-  background:rgba(15,223,154,.07);border:1px solid rgba(15,223,154,.2);
-  border-radius:16px;display:flex;align-items:center;gap:12px;
+  margin:0 16px 16px;padding:16px;border:1px solid var(--border);
+  border-left:3px solid var(--accent);border-radius:14px;background:var(--surface);
 }
-.payment-success-ico{font-size:28px;flex-shrink:0;}
-.payment-success-title{font-size:14px;font-weight:800;color:var(--ok);margin-bottom:2px;}
-.payment-success-sub{font-size:11px;color:var(--text3);line-height:1.5;}
+.payment-success-title{font-size:16px;font-weight:800;color:var(--text);margin:0 0 4px;}
+.payment-success-sub{font-size:13px;color:var(--text2);line-height:1.5;margin:0;}
+.payment-success-retry{margin-top:8px;min-height:44px;padding:0 14px;border:1px solid var(--accent);border-radius:10px;background:transparent;color:var(--accent);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+
 /* QR status banner */
 .qr-status{
   width:100%;padding:10px 16px;border-radius:12px;
@@ -2886,6 +2886,14 @@ body::before{
         <div class="greeting-name greeting-name-sm">Membresía y pagos</div>
       </div>
 
+      <div id="payment-success-wrap" class="payment-success-banner" hidden>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <h3 class="payment-success-title" id="payment-status-title"></h3>
+          <p class="payment-success-sub" id="payment-success-sub"></p>
+        </div>
+        <button type="button" class="payment-success-retry" id="payment-status-retry" onclick="consultarRetornoPagoAtleta()" hidden>Volver a consultar</button>
+      </div>
+
       <!-- Membership hero (injected by renderPlanes) -->
       <div id="yo-memb-hero" class="yo-view-hero"></div>
 
@@ -2895,17 +2903,6 @@ body::before{
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="5" y="5" width="3" height="3" style="fill:var(--cyan);stroke:none"/><rect x="16" y="5" width="3" height="3" style="fill:var(--cyan);stroke:none"/><rect x="5" y="16" width="3" height="3" style="fill:var(--cyan);stroke:none"/><path d="M14 14h3v3M17 17v3h3M14 20h3"/></svg>
           VER MI QR DE ENTRADA
         </button>
-      </div>
-
-      <!-- Payment success banner (optional) -->
-      <div id="payment-success-wrap" style="display:none;">
-        <div class="payment-success-banner">
-          <div class="payment-success-ico"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.8 10A10 10 0 1 1 17 3.3"/><path d="m9 11 3 3L22 4"/></svg></div>
-          <div>
-            <div class="payment-success-title">¡Pago completado!</div>
-            <div class="payment-success-sub" id="payment-success-sub">Tu membresía fue activada. Actualizando…</div>
-          </div>
-        </div>
       </div>
 
       <!-- Payment history rows -->
@@ -3851,10 +3848,8 @@ function openClassDetail(key){
   const reserva   = clasesReservas[key];
   const isReserved = !!reserva;
   const inWaitlist = !!clasesWaitlist[key];
-  const maxCupo   = h.cupo_maximo || 15;
-  const cupoActual = clasesCupos[key] ?? h.reservas_count ?? 0;
-  const libres    = Math.max(0, maxCupo - cupoActual);
-  const pct       = maxCupo > 0 ? Math.round((cupoActual / maxCupo) * 100) : 0;
+  const disponibilidad = _disponibilidadClase(h, key);
+  const {total:maxCupo, usados:cupoActual, libres, pct, conocida} = disponibilidad;
 
   // Date label
   const dt = new Date(fecha + 'T12:00:00');
@@ -3893,8 +3888,12 @@ function openClassDetail(key){
       }
     }
     btnHtml = `${lugarBtn}<button class="cd-action-primary cancel" onclick="cancelarReserva('${rid}','${key}');">CANCELAR RESERVA</button>`;
+  } else if(inWaitlist){
+    btnHtml = `<div class="cd-meta-label" style="text-align:center;margin-bottom:12px">EN LISTA DE ESPERA</div><button class="cd-action-primary cancel" onclick="salirWaitlist(clasesWaitlist['${key}']?.id,'${key}')">SALIR DE LA LISTA</button>`;
   } else if(!_planReserva()){
     btnHtml = `<button class="cd-action-primary" style="opacity:.55;cursor:default;" onclick="showToast('Tu plan no incluye reservar clases. Pregunta en recepción.','⚠️')">TU PLAN NO INCLUYE RESERVAS</button>`;
+  } else if(!conocida){
+    btnHtml = `<button class="cd-action-primary" onclick="closeSheet('class-detail-sheet');loadClasesData()">ACTUALIZAR DISPONIBILIDAD</button>`;
   } else if(libres > 0){
     btnHtml = `<button class="cd-action-primary" onclick="closeSheet('class-detail-sheet');crearReserva('${horarioId}','${fecha}','${esc(h.tipo||'Clase')}','${h.hora||''}');">RESERVAR CLASE</button>`;
   } else if(!inWaitlist && !_fWaitlist()){
@@ -3917,7 +3916,7 @@ function openClassDetail(key){
         </div>
         <div class="cd-meta-item">
           <div class="cd-meta-label">CUPOS</div>
-          <div class="cd-meta-value">${libres}<small>libres</small></div>
+          <div class="cd-meta-value">${conocida ? libres : '—'}<small>${conocida ? 'libres' : 'por confirmar'}</small></div>
         </div>
         <div class="cd-meta-item">
           <div class="cd-meta-label">NIVEL</div>
@@ -3928,15 +3927,15 @@ function openClassDetail(key){
     <div class="attendees-section">
       <div class="attendees-head">
         <span class="attendees-title">QUIÉN VIENE</span>
-        <span class="attendees-count">${cupoActual} / ${maxCupo}</span>
+        <span class="attendees-count">${conocida ? cupoActual+' / '+maxCupo : 'Disponibilidad por confirmar'}</span>
       </div>
-      <div class="avatar-stack">${asistentes.length?avatarHtml:'<span style="font-size:12px;color:var(--text3);">Sé el primero</span>'}</div>
+      <div class="avatar-stack">${asistentes.length?avatarHtml:conocida&&cupoActual===0?'<span style="font-size:12px;color:var(--text3);">Sé el primero</span>':''}</div>
       ${nombresHtml}
       <div class="spots-bar-wrap">
         <div class="spots-bar-bg"><div class="spots-bar-fill" style="width:${pct}%"></div></div>
         <div class="spots-bar-meta">
-          <span>${cupoActual} inscritos</span>
-          <span>${libres} libres</span>
+          <span>${conocida ? cupoActual+' inscritos' : 'Ocupación por confirmar'}</span>
+          <span>${conocida ? libres+' libres' : 'Actualiza para consultar'}</span>
         </div>
       </div>
     </div>
@@ -4112,6 +4111,9 @@ function renderYoView(){
       </div>`;
     }).join('');
     paySection.style.display='block';
+  }else if(paySection && payRows){
+    payRows.textContent='';
+    paySection.style.display='none';
   }
 }
 
@@ -4120,6 +4122,7 @@ function switchHistTab(tab){ /* replaced by new PROG tab */ }
 
 // ── Logout ───────────────────────────────────────────
 function doLogout(){
+  cerrarPagoAtleta();
   vistaDeAvisoPendiente = null;
   try{ localStorage.removeItem('velum_session'); }catch(_){}
   _clearAtletaAuthJWT(); // V2: limpiar JWT también
@@ -4154,6 +4157,7 @@ function doChangeGym(){
   _execChangeGym();
 }
 function _execChangeGym(){
+  cerrarPagoAtleta();
   try{ localStorage.removeItem('velum_session'); }catch(_){}
   try{ localStorage.removeItem('velum_last_gym'); }catch(_){}
   try{ localStorage.removeItem('velum_pwa_brand'); }catch(_){}
@@ -4483,6 +4487,7 @@ function applyGymAccent(hex){
 
 // ── Show portal ──────────────────────────────────────
 function showPortal(data){
+  if(!mismoAtletaPago(identidadPagoAtleta(data))) limpiarPagoAtleta();
   portalData=data;
   // 1.1 — Apply gym brand color (async, non-blocking). Prefiere el swatch del Storefront vía slug.
   if(data.gym?.id || data.gym?.slug) fetchGymBranding(data.gym.id, data.gym.slug);
@@ -6130,43 +6135,171 @@ function renderPlanes(){
   cont.innerHTML=domiHtml+html;
 }
 
-async function doCheckout(packageId){
-  if(!portalData) return;
-  // Stripe rechaza cobros de $0: un plan gratis se entrega en recepción.
-  const _pl = ((portalData.paquetes)||[]).find(p=>String(p.package_id)===String(packageId));
-  if(_pl && !(_pl.price_mxn > 0)){
-    showToast('Pide este plan en recepción — es cortesía del gym.','✓',5000);
+// ── Pago del atleta ──────────────────────────────────
+const origenRetornoAtleta = 'https://myvelum.app';
+let checkoutAtleta = null;
+let retornoPagoAtleta = null;
+
+function identidadPagoAtleta(data){
+  const slug=data?.gym?.slug, token=data?.cliente?.portal_token;
+  return slug && token ? {slug, token} : null;
+}
+
+function mismoAtletaPago(contexto){
+  return !!contexto && contexto.slug===portalData?.gym?.slug && contexto.token===portalData?.cliente?.portal_token;
+}
+
+function limpiarPagoAtleta(){
+  checkoutAtleta=null;
+  retornoPagoAtleta=null;
+  const aviso=$('payment-success-wrap');
+  if(aviso) aviso.hidden=true;
+}
+
+function cerrarPagoAtleta(){
+  limpiarPagoAtleta();
+  const url=new URL(window.location.href);
+  if(!url.searchParams.has('payment') && !url.searchParams.has('session_id')) return;
+  for(const clave of ['t','token','payment','session_id']) url.searchParams.delete(clave);
+  history.replaceState(history.state,'',url);
+}
+
+function mostrarEstadoPagoAtleta(estado,titulo,detalle,reintentar=false){
+  const aviso=$('payment-success-wrap');
+  aviso.dataset.estado=estado;
+  $('payment-status-title').textContent=titulo;
+  $('payment-success-sub').textContent=detalle;
+  $('payment-status-retry').hidden=!reintentar;
+  aviso.hidden=false;
+}
+
+function abrirRetornoPagoAtleta(params){
+  const marca=params.get('payment');
+  if(!['return','success'].includes(marca) && !params.has('session_id')) return;
+  retornoPagoAtleta=null;
+  const contexto=identidadPagoAtleta(portalData);
+  if(!contexto) return;
+  switchView('planes');
+  const sessionId=params.get('session_id');
+  if(!sessionId){
+    mostrarEstadoPagoAtleta('sin-confirmacion','Volviste a tu cuenta','No recibimos una confirmación de pago. Si saliste de Stripe antes de pagar, puedes volver a elegir tu plan.');
     return;
   }
-  const slug = portalData.gym?.slug;
-  const c = portalData.cliente;
-  if(!slug){ showToast('Este gym aún no tiene tienda en línea activa.','❌',5000); return; }
-  document.querySelectorAll('.plan-btn').forEach(b=>{ b.disabled=true; b.textContent='Redirigiendo…'; });
+  if(!/^cs_[A-Za-z0-9_]{1,240}$/.test(sessionId)){
+    mostrarEstadoPagoAtleta('error','No pudimos identificar esta compra','Revisa el enlace de regreso o consulta con recepción.');
+    return;
+  }
+  retornoPagoAtleta={...contexto,sessionId,consultando:false};
+  return consultarRetornoPagoAtleta();
+}
+
+async function actualizarCuentaTrasPago(intento,signal){
   try{
-    const res=await fetch(`${EDGE_BASE}/stripe-checkout-create`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','apikey':ANON_KEY,'Authorization':'Bearer '+ANON_KEY},
-      body:JSON.stringify({
-        slug,
-        package_id: packageId,
-        customer: { name: c.nombre, email: c.email, phone: c.tel||c.telefono||'' },
-        return_to: `${location.origin}/atleta?token=${encodeURIComponent(c.portal_token)}&payment=success`
-      })
+    const res=await fetch(EDGE_BASE+'/velum-atleta-portal?token='+encodeURIComponent(intento.token),{
+      method:'GET',headers:{apikey:ANON_KEY},cache:'no-store',signal
     });
-    const d=await res.json();
-    if(!res.ok||d.error||!d.checkout_url){
-      showToast(d.error||'Error al iniciar el pago. Intenta de nuevo.','❌',6000);
-      document.querySelectorAll('.plan-btn').forEach(b=>{ b.disabled=false; b.textContent='Renovar / Comprar →'; });
-      return;
+    if(!res.ok) return false;
+    const fresco=await res.json();
+    if(retornoPagoAtleta!==intento || !mismoAtletaPago(intento) ||
+       fresco?.gym?.slug!==intento.slug || fresco?.cliente?.portal_token!==intento.token) return false;
+    // Conserva los paquetes públicos y los datos que el portal ya cargó por separado.
+    portalData={...portalData,...fresco};
+    renderYoView();
+    renderPlanes();
+    renderQR();
+    renderHomeData(portalData);
+    _cachePortalData(portalData);
+    return true;
+  }catch(_){ return false; }
+}
+
+async function consultarRetornoPagoAtleta(){
+  const intento=retornoPagoAtleta;
+  if(!mismoAtletaPago(intento) || intento.consultando) return;
+  intento.consultando=true;
+  mostrarEstadoPagoAtleta('consultando','Consultando tu compra','Estamos verificando el estado del pago.');
+  const controller=new AbortController();
+  const limite=setTimeout(()=>controller.abort(),15000);
+  try{
+    const res=await fetch(EDGE_BASE+'/storefront-order-status?session_id='+encodeURIComponent(intento.sessionId),{
+      method:'GET',headers:{apikey:ANON_KEY},cache:'no-store',signal:controller.signal
+    });
+    if(res.status!==404 && !res.ok) throw new Error('consulta');
+    const orden=res.status===404 ? null : await res.json();
+    if(retornoPagoAtleta!==intento || !mismoAtletaPago(intento)) return;
+    if(res.ok && orden?.ok!==true) throw new Error('consulta');
+    const slug=orden?.gym?.slug, enlace=orden?.cliente?.portal_link;
+    let cuenta=null;
+    if(enlace){
+      try{ cuenta=new URL(enlace); }catch(_){}
     }
-    window.location.href=d.checkout_url;
-  }catch(e){
-    if(window.logAtletaError) window.logAtletaError('doCheckout: '+(e&&e.message||e), e&&e.stack);
-    console.error('doCheckout:', e);
-    showToast('Error de conexión. Intenta de nuevo.','❌',5000);
-    document.querySelectorAll('.plan-btn').forEach(b=>{ b.disabled=false; b.textContent='Renovar / Comprar →'; });
+    if((slug && slug!==intento.slug) || (enlace && (
+      cuenta?.origin!==origenRetornoAtleta || cuenta.pathname!=='/atleta' || cuenta.searchParams.get('token')!==intento.token
+    ))){
+      mostrarEstadoPagoAtleta('sin-vinculo','No pudimos vincular esta compra con tu cuenta','Consulta con recepción antes de intentar otro pago.');
+    }else if(!slug || !enlace){
+      mostrarEstadoPagoAtleta('pendiente','Compra por verificar','Aún no podemos confirmar el pago en tu cuenta. Puedes consultar otra vez sin volver a pagar.',true);
+    }else if(orden.paid===true && orden.status==='paid'){
+      const actualizada=await actualizarCuentaTrasPago(intento,controller.signal);
+      if(retornoPagoAtleta!==intento || !mismoAtletaPago(intento)) return;
+      const vigencia=actualizada ? 'Abajo puedes revisar el estado actual de tu plan.' : 'No pudimos actualizar tu vigencia. Vuelve a consultar.';
+      if(orden.recurring===true){
+        mostrarEstadoPagoAtleta('recibida','Solicitud de cobro recurrente recibida','El primer pago y la activación de esta compra siguen por verificar. '+vigencia,true);
+      }else{
+        mostrarEstadoPagoAtleta('confirmado','Pago confirmado','La activación de esta compra aún está por verificar. '+vigencia,true);
+      }
+    }else if(['failed','expired','canceled','cancelled','refunded'].includes(orden.status)){
+      mostrarEstadoPagoAtleta('cerrada','Compra cerrada','Esta compra no tiene un pago vigente. Si tienes un cargo, consulta con recepción.');
+    }else{
+      mostrarEstadoPagoAtleta('pendiente','Pago pendiente','Aún no tenemos la confirmación del pago. Puedes consultar otra vez sin volver a pagar.',true);
+    }
+  }catch(_){
+    if(retornoPagoAtleta===intento && mismoAtletaPago(intento)){
+      mostrarEstadoPagoAtleta('error','No pudimos consultar el pago','Revisa tu conexión y vuelve a consultar. No necesitas hacer otra compra.',true);
+    }
+  }finally{
+    clearTimeout(limite);
+    intento.consultando=false;
   }
 }
+
+async function doCheckout(packageId){
+  const contexto=identidadPagoAtleta(portalData);
+  if(!contexto){ showToast('No pudimos identificar tu cuenta y su tienda. Vuelve a entrar al portal.','',5000); return; }
+  if(mismoAtletaPago(checkoutAtleta)) return;
+  const plan=portalData.paquetes?.find(p=>String(p.package_id)===String(packageId));
+  if(!plan) return;
+  if(!(plan.price_mxn>0)){ showToast('Pide este plan de cortesía en recepción.','',5000); return; }
+  const cliente=portalData.cliente;
+  const retorno=new URL('/atleta',origenRetornoAtleta);
+  retorno.searchParams.set('token',contexto.token);
+  retorno.searchParams.set('payment','return');
+  checkoutAtleta=contexto;
+  document.querySelectorAll('.plan-btn').forEach(b=>{ b.disabled=true; b.textContent='Abriendo Stripe…'; });
+  try{
+    const res=await fetch(EDGE_BASE+'/stripe-checkout-create',{
+      method:'POST',headers:{'Content-Type':'application/json',apikey:ANON_KEY,Authorization:'Bearer '+ANON_KEY},
+      body:JSON.stringify({slug:contexto.slug,package_id:packageId,
+        customer:{name:cliente.nombre,email:cliente.email,phone:cliente.tel||cliente.telefono||''},return_to:retorno.href})
+    });
+    const datos=await res.json();
+    if(checkoutAtleta!==contexto || !mismoAtletaPago(contexto)) return;
+    if(!res.ok || datos.error || new URL(datos.checkout_url).origin!=='https://checkout.stripe.com') throw new Error('checkout');
+    window.location.href=datos.checkout_url;
+  }catch(_){
+    if(checkoutAtleta!==contexto || !mismoAtletaPago(contexto)) return;
+    checkoutAtleta=null;
+    renderPlanes();
+    showToast('No pudimos abrir Stripe. Revisa tu conexión e inténtalo de nuevo.','',5000);
+  }
+}
+
+window.addEventListener('pageshow',event=>{
+  if(event.persisted && mismoAtletaPago(checkoutAtleta)){
+    checkoutAtleta=null;
+    renderPlanes();
+  }
+});
 
 // ── 3.2 Attendance heatmap ───────────────────────────
 function buildAttendanceHeatmap(checkins){
@@ -6896,13 +7029,21 @@ async function loadClasesData(){
             method:'POST', headers:_sbHeaders(),
             body: JSON.stringify({ p_horarios: hids, p_desde: fechaMin, p_hasta: fechaMax })
           });
-          const ocup = cRes.ok ? await cRes.json() : [];
+          if(!cRes.ok) throw new Error('Ocupación no disponible');
+          const ocup = await cRes.json();
+          if(!Array.isArray(ocup)) throw new Error('Ocupación inválida');
+          // Validar todo antes de publicar ceros: una respuesta incompleta no promete cupo.
+          if(ocup.some(o=>!o || !o.horario_id || !o.fecha || o.inscritos == null
+            || o.inscritos === '' || !Number.isSafeInteger(Number(o.inscritos)) || Number(o.inscritos)<0)){
+            throw new Error('Conteo de ocupación inválido');
+          }
+          needed.forEach(n=>{ clasesCupos[n.hid+'_'+n.fecha] = 0; });
           ocup.forEach(o=>{
             const k = o.horario_id+'_'+o.fecha;
-            clasesCupos[k]   = o.inscritos || 0;
+            clasesCupos[k]   = Number(o.inscritos);
             clasesNombres[k] = Array.isArray(o.nombres) ? o.nombres : [];
           });
-        }catch(_){ /* fallback to 0 counts */ }
+        }catch(_){ /* Sin dato: la interfaz ofrece actualizar, nunca inventa lugares. */ }
       })(),
       // 4. Mi waitlist + conteo de waitlist (ambos en un Promise.all interno)
       (async()=>{
@@ -7030,6 +7171,18 @@ function _clasesEfectivas(dia, fecha){
 }
 
 // Una clase puede venir de la plantilla o de un override: buscar en ambos.
+// Una sola fuente para agenda y detalle; sin capacidad u ocupación no se promete lugar.
+function _disponibilidadClase(h, key){
+  const total = Number(h?.cupo);
+  const raw = clasesCupos[key];
+  const usados = Number(raw);
+  const conocida = Number.isSafeInteger(total) && total > 0
+    && Object.prototype.hasOwnProperty.call(clasesCupos, key)
+    && raw !== null && raw !== '' && Number.isSafeInteger(usados) && usados >= 0;
+  return {total, usados, conocida, libres:conocida?Math.max(0,total-usados):null,
+    pct:conocida?Math.min(100,Math.round(usados/total*100)):0};
+}
+
 function _claseById(id){
   return clasesHorarios.find(x => String(x.id) === String(id))
       || clasesOverrides.find(x => String(x.id) === String(id))
@@ -7083,11 +7236,8 @@ function renderClasesView(dates){
         <div class="cls-cancel-badge"><svg class="vic" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px"><circle cx="12" cy="12" r="9"/><path d="m5 5 14 14"/></svg>Cancelada</div>
       </div>`;
     }
-    const cupoTotal  = h.cupo || 0;
-    const cupoUsado  = clasesCupos[key] || 0;
-    const cupoLibre  = Math.max(0, cupoTotal - cupoUsado);
-    const pct        = cupoTotal > 0 ? Math.round((cupoUsado/cupoTotal)*100) : 0;
-    const isFull     = cupoTotal > 0 && cupoLibre === 0;
+    const {total:cupoTotal, usados:cupoUsado, libres:cupoLibre, pct, conocida} = _disponibilidadClase(h, key);
+    const isFull = conocida && cupoLibre === 0;
     const miReserva  = clasesReservas[key];
     const isReserved = !!miReserva;
     const miWaitlist = clasesWaitlist[key];
@@ -7144,9 +7294,13 @@ function renderClasesView(dates){
       </div>`;
     } else if(isPast || _isClassPast(h)){
       statusHtml = `<div class="cls-status-past"><div class="csp-lbl">PASADO</div></div>`;
+    } else if(inWaitlist){
+      statusHtml = `<button class="cls-reserve-btn waitlist" aria-label="En lista de espera. Salir de la lista" onclick="event.stopPropagation();salirWaitlist(clasesWaitlist['${safeKey}']?.id,'${safeKey}')">SALIR DE ESPERA</button>`;
     } else if(!_planReserva()){
       // El plan es de solo acceso: no se ofrece reservar ni lista de espera.
       statusHtml = `<div class="cls-status-past"><div class="csp-lbl" style="font-size:10px;">NO INCLUIDO</div></div>`;
+    } else if(!conocida){
+      statusHtml = `<button class="cls-reserve-btn" onclick="event.stopPropagation();loadClasesData()" aria-label="Disponibilidad por confirmar. Actualizar">ACTUALIZAR</button>`;
     } else if(isFull){
       statusHtml = inWaitlist
         ? `<div class="cls-status-full"><div class="csf-lbl" style="color:#a78bfa;font-size:11px;">EN ESPERA</div></div>`
@@ -7628,78 +7782,111 @@ window._velumRefresh = function(){
 })();
 
 // ── Waitlist ──────────────────────────────────────────
-async function entrarWaitlist(horarioId, fecha, tipo, hora){
-  if(!portalData) return;
-  if(!_fWaitlist()){ showToast('Este negocio no maneja lista de espera.','⚠️'); return; }
-  // La lista de espera termina en reserva: si el plan no reserva, tampoco espera.
-  if(!_planReserva()){
-    showToast('Tu plan no incluye reservar clases. Pregunta en recepción.','⚠️');
-    return;
-  }
-  const token  = portalData.cliente.portal_token;
-  const nombre = portalData.cliente.nombre;
-  const gymId  = await _resolveGymId();
-  const key    = horarioId+'_'+fecha;
-  const btn    = document.querySelector(`#cls-card-${key} .cls-btn.waitlist`);
-  if(btn){ btn.className='cls-btn loading'; btn.disabled=true; btn.textContent='Anotando…'; }
+const _waitlistOperaciones = new Set();
+function _contextoWaitlist(){
+  const data = portalData;
+  const token = data?.cliente?.portal_token;
+  const gymId = data?.gym?.id;
+  if(!token || !gymId) return null;
+  return {token, gymId, nombre:data.cliente.nombre, headers:{..._sbHeaders()},
+    vigente:()=>portalData === data && portalData?.cliente?.portal_token === token
+      && portalData?.gym?.id === gymId};
+}
+function _refrescarEspera(key){
+  const today = new Date();
+  const dates = Array.from({length:7},(_,i)=>{
+    const d = new Date(today); d.setDate(today.getDate()+i);
+    return {dia:DIAS[d.getDay()],fecha:_localDate(d)};
+  });
   try{
-    // Get current waitlist size to set position
-    const cRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/waitlist?horario_id=eq.${horarioId}&fecha=eq.${fecha}&estado=eq.espera&select=id`,
-      {headers:{..._sbHeaders(),'Prefer':'count=exact'}}
-    );
-    const cr=cRes.headers.get('content-range')||'';
-    const posicion=(parseInt((cr.split('/')[1])||'0',10)||0)+1;
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist`,{
-      method:'POST',
-      headers:{..._sbHeaders(),'Prefer':'return=representation'},
-      body:JSON.stringify({gym_id:gymId,horario_id:horarioId,fecha,portal_token:token,cliente_nombre:nombre,posicion,estado:'espera'})
+    renderClasesView(dates);
+    closeSheet('class-detail-sheet');
+    return true;
+  }catch(_){ return false; } // Un fallo visual no revierte una operación comprobada.
+}
+async function entrarWaitlist(horarioId, fecha, tipo, hora){
+  const ctx = _contextoWaitlist();
+  const key = horarioId+'_'+fecha;
+  if(!ctx){ showToast('Actualiza las clases para identificar tu gimnasio.'); return; }
+  const op = ctx.gymId+'|'+ctx.token+'|'+key;
+  if(_waitlistOperaciones.has(op) || clasesWaitlist[key]) return;
+  if(!_fWaitlist()){ showToast('Este negocio no maneja lista de espera.'); return; }
+  if(!_planReserva()){ showToast('Tu plan no incluye reservar clases. Pregunta en recepción.'); return; }
+  _waitlistOperaciones.add(op);
+  const btn = document.querySelector(`#cls-card-${key} .cls-reserve-btn.waitlist`);
+  if(btn){ btn.disabled=true; btn.textContent='Anotando…'; }
+  try{
+    const params = new URLSearchParams({gym_id:'eq.'+ctx.gymId,horario_id:'eq.'+horarioId,
+      fecha:'eq.'+fecha,estado:'eq.espera',select:'id'});
+    const cRes = await fetch(`${SUPABASE_URL}/rest/v1/waitlist?${params}`,{
+      headers:{...ctx.headers,'Prefer':'count=exact'}
     });
-    if(!res.ok) throw new Error('insert failed');
-    const rows=await res.json();
-    // Anotado YA con éxito. El render posterior no debe disfrazarse de "no se pudo anotar".
-    try {
-      clasesWaitlist[key]=rows[0]||{id:'?',posicion};
-      clasesWaitlistN[key]=(clasesWaitlistN[key]||0)+1;
-      const today=new Date();
-      const dates=[];
-      for(let i=0;i<7;i++){const d=new Date(today);d.setDate(today.getDate()+i);dates.push({dia:DIAS[d.getDay()],fecha:_localDate(d)});}
-      haptic('light');
-      renderClasesView(dates);
-      showToast(`Anotado en lista de espera #${posicion}`,'📋');
-    } catch(uiErr){
-      if(window.logAtletaError) window.logAtletaError('waitlist: render post-éxito: '+(uiErr&&uiErr.message||uiErr), uiErr&&uiErr.stack);
-      try{ showToast('Anotado en lista de espera','📋'); }catch(_){}
-    }
-  }catch(e){
-    if(window.logAtletaError) window.logAtletaError('waitlist: fallo de red: '+(e&&e.message||e), e&&e.stack);
-    if(btn){ btn.className='cls-btn waitlist'; btn.disabled=false; btn.textContent='Lista de espera'; }
-    showToast('No se pudo anotar. Intenta de nuevo.','❌');
+    if(!ctx.vigente()) return;
+    if(!cRes.ok) throw new Error('No se pudo consultar la espera');
+    const cr = cRes.headers.get('content-range') || '';
+    const rawTotal = cr.split('/')[1];
+    const total = /^\d+$/.test(rawTotal || '') ? Number(rawTotal) : NaN;
+    if(!Number.isSafeInteger(total) || total < 0) throw new Error('Conteo no disponible');
+    const posicion = total+1;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist`,{
+      method:'POST',headers:{...ctx.headers,'Prefer':'return=representation'},
+      body:JSON.stringify({gym_id:ctx.gymId,horario_id:horarioId,fecha,portal_token:ctx.token,
+        cliente_nombre:ctx.nombre,posicion,estado:'espera'})
+    });
+    if(!ctx.vigente()) return;
+    if(!res.ok) throw new Error('No se pudo registrar la espera');
+    const rows = await res.json();
+    if(!ctx.vigente()) return;
+    const row = Array.isArray(rows) && rows.find(r=>r.id && r.estado==='espera'
+      && String(r.gym_id)===String(ctx.gymId) && r.portal_token===ctx.token
+      && String(r.horario_id)===String(horarioId) && r.fecha===fecha);
+    if(!row) throw new Error('No se pudo comprobar el registro');
+    clasesWaitlist[key]=row;
+    clasesWaitlistN[key]=(clasesWaitlistN[key]||0)+1;
+    const actualizado = _refrescarEspera(key);
+    showToast(actualizado ? 'Estás en la lista de espera. Puedes salir cuando quieras.'
+      : 'Tu registro en espera está confirmado. Actualiza las clases para ver el cambio.');
+  }catch(_){
+    if(ctx.vigente()) showToast('No se pudo comprobar tu registro. Actualiza las clases antes de reintentar.');
+  }finally{
+    _waitlistOperaciones.delete(op);
+    if(ctx.vigente() && btn){ btn.disabled=false; btn.textContent='ESPERA'; }
   }
 }
-
 async function salirWaitlist(waitlistId, key){
-  if(!portalData) return;
-  const btn=document.querySelector(`#cls-card-${key} .cls-btn.in-waitlist`);
-  if(btn){ btn.className='cls-btn loading'; btn.disabled=true; btn.textContent='Saliendo…'; }
+  const ctx = _contextoWaitlist();
+  if(!ctx || !waitlistId || String(clasesWaitlist[key]?.id)!==String(waitlistId)) return;
+  const op = ctx.gymId+'|'+ctx.token+'|'+key;
+  if(_waitlistOperaciones.has(op)) return;
+  if(!confirm('¿Salir de la lista de espera? Dejarás de recibir un lugar para esta clase.')) return;
+  if(!ctx.vigente()) return;
+  _waitlistOperaciones.add(op);
+  const btn = document.querySelector(`#cls-card-${key} .cls-reserve-btn.waitlist`);
+  if(btn){ btn.disabled=true; btn.textContent='Saliendo…'; }
   try{
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist?id=eq.${waitlistId}`,{
-      method:'PATCH',
-      headers:_sbHeaders(),
+    const params = new URLSearchParams({id:'eq.'+waitlistId,gym_id:'eq.'+ctx.gymId,
+      portal_token:'eq.'+ctx.token,estado:'eq.espera'});
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist?${params}`,{
+      method:'PATCH',headers:{...ctx.headers,'Prefer':'return=representation'},
       body:JSON.stringify({estado:'cancelado'})
     });
-    if(!res.ok && res.status !== 204) throw new Error('patch failed');
-    try {
-      delete clasesWaitlist[key];
-      clasesWaitlistN[key]=Math.max(0,(clasesWaitlistN[key]||1)-1);
-      const today=new Date();
-      const dates=[];
-      for(let i=0;i<7;i++){const d=new Date(today);d.setDate(today.getDate()+i);dates.push({dia:DIAS[d.getDay()],fecha:_localDate(d)});}
-      renderClasesView(dates);
-    } catch(uiErr){ if(window.logAtletaError) window.logAtletaError('salirWaitlist render: '+(uiErr&&uiErr.message||uiErr), uiErr&&uiErr.stack); }
+    if(!ctx.vigente()) return;
+    if(!res.ok) throw new Error('No se pudo salir');
+    const rows = await res.json();
+    if(!ctx.vigente()) return;
+    const canceled = Array.isArray(rows) && rows.some(r=>String(r.id)===String(waitlistId)
+      && r.estado==='cancelado' && String(r.gym_id)===String(ctx.gymId) && r.portal_token===ctx.token);
+    if(!canceled) throw new Error('La salida no fue confirmada');
+    delete clasesWaitlist[key];
+    clasesWaitlistN[key]=Math.max(0,(clasesWaitlistN[key]||1)-1);
+    const actualizado = _refrescarEspera(key);
+    showToast(actualizado ? 'Saliste de la lista de espera.'
+      : 'Saliste de la lista de espera. Actualiza las clases para ver el cambio.');
   }catch(_){
-    if(btn){ btn.className='cls-btn in-waitlist'; btn.disabled=false; }
-    showToast('Error al salir de la lista.','❌');
+    if(ctx.vigente()) showToast('No se pudo comprobar la salida. Actualiza las clases y revisa tu estado.');
+  }finally{
+    _waitlistOperaciones.delete(op);
+    if(ctx.vigente() && btn){ btn.disabled=false; btn.textContent='SALIR DE ESPERA'; }
   }
 }
 
@@ -7895,30 +8082,11 @@ async function init(){
     return data;
   }
 
-  const paymentStatus=p.get('payment')||'';
-  const paymentPlanId=p.get('plan_id')||'';
-
   if(token){
     try{
       const data=await tryToken(token);
       showPortal(data);
-      if(paymentStatus==='success'){
-        switchView('planes');
-        const sw=$('payment-success-wrap');
-        if(sw) sw.style.display='';
-        // Auto-refresh portal data after 2s to reflect new membership/paquete
-        setTimeout(async()=>{
-          try{
-            const fresh=await tryToken(token);
-            portalData=fresh;
-            renderHomeData(fresh);
-            renderPlanes();
-            renderQR();
-            const subEl=$('payment-success-sub');
-            if(subEl) subEl.textContent='¡Todo listo! Tu membresía está activa.';
-          }catch(_){}
-        },2000);
-      }
+      abrirRetornoPagoAtleta(p);
       return;
     }catch(_){}
   }
@@ -7928,6 +8096,7 @@ async function init(){
   if(stored?.token){
     try{
       showPortal(await tryToken(stored.token));
+      if(!token) abrirRetornoPagoAtleta(p);
       return;
     }catch(err){
       // Si es error de red (no de auth), intentar datos cacheados
@@ -7936,6 +8105,7 @@ async function init(){
         const cached = _loadCachedPortalData(stored.token);
         if(cached){
           showPortal(cached);
+          if(!token || token===stored.token) abrirRetornoPagoAtleta(p);
           _showOfflineBanner(cached._cachedAt);
           return;
         }

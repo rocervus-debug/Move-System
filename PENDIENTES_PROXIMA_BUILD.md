@@ -1,5 +1,13 @@
 # VELUM — Pendientes para la próxima build de la app
 
+## Corte 2 diciembre 2026 · Recorrido del cliente
+
+- Fuente `atleta.html`: cupos coherentes entre agenda y detalle; ocupación desconocida visible; salida de lista de espera comprobada y protegida contra respuestas tardías.
+- Retorno de checkout: la URL no confirma pago ni activa membresía; consulta explícita de compra y reintento sin generar otro cobro.
+- Antes de release: regenerar con `node velum-app/scripts/build.js`, copiar con Capacitor, versionar y probar login → compra/cancelación → consulta → espera en dispositivo físico. No editar `www` a mano.
+- Estado: preparación de código web; NO se ha publicado una nueva app nativa ni verificado la versión actual de tiendas en este corte. Los estados de julio inferiores son históricos.
+
+
 > **Estado (2026-07-17) — PUSH: el token NO se guardaba (RLS) → build 12 / vc10:**
 > - Síntoma: build 11 pedía activar notificaciones cada vez y el panel decía "enviado a 0 clientes".
 > - **Causa raíz:** `registerPush` guardaba el token con **PATCH directo usando la anon key**, pero el
