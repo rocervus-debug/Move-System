@@ -5,7 +5,7 @@
 - [x] SPEC aprobada por Roy: `specs/2026-12-02_recorrido_cliente.md`.
 - [x] Implementado: regreso del pago comprobado, cupos coherentes, salida de espera y checkout sin respuestas obsoletas.
 - [x] VERIFY: 173 pruebas, sintaxis y preview móvil/escritorio; revisión independiente ESCUDO/CENTINELA sin P0/P1 nuevos. Detalle y límites: `specs/2026-12-02_recorrido_verificacion.md`.
-- [ ] Publicación web requiere autorización específica después de revisión. App nativa pendiente de build y dispositivo físico.
+- [~] Roy autorizó push y publicación web («sí»); integración y comprobación en curso. App nativa pendiente de build y dispositivo físico.
 
 
 ## Corte vigente · Cobrar y renovar con contexto · 2 diciembre 2026

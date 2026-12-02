@@ -34,3 +34,7 @@ Sin cobros, reservas o clientes reales usados como pruebas. No se desplegó web 
 - No equiparar membresía preexistente con activación de una compra nueva.
 - Un modal nuevo invalida respuestas anteriores; verificar contexto antes de enviar y al resolver.
 - Una escritura comprobada y un fallo de render son resultados distintos: conservar la confirmación de la escritura.
+
+## Autorización de publicación
+
+Roy autorizó explícitamente push y publicación web («sí») después de revisar el corte y sus173 pruebas. Se integra únicamente este cambio; la app nativa conserva su gate de build y dispositivo físico. El comprobante final de despliegue se guarda en `.context/auditoria-recorrido-cliente/PUBLICACION.md` del workspace padre.
