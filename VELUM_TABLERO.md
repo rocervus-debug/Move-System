@@ -62,3 +62,9 @@
 - 2026-11-27 · Asistencia CORE. Se corrigió el fondo nativo que ocultaba las clases en escritorio y el contraste de hora, cupo y asistentes en modo claro. Verificado con clases disponibles, casi llenas y llenas, detalle y día sin clases, a ambos lados del corte de 768 px.
 
 - 2026-11-27 · Recepción CORE. Agenda diaria móvil y enlace al horario publicado de la sede, reserva de mostrador con origen de plataforma, hitos de primera y centésima clase y análisis de ocupación por franja. La tienda permite revisar la modalidad al guardar o publicar un paquete. Se simplificaron los ajustes públicos y los controles de teclado y móvil. Las dos migraciones se comprobaron en staging y producción. La concurrencia por el último lugar se probó en PostgreSQL con dos conexiones.
+
+## En verificación · 2 diciembre 2026
+
+- CORE recepción. Último crédito, reagendado y cierre de turno implementados en la rama feature/core-cierre-reagenda. Crédito aprobado en PostgreSQL local concurrente y staging con rollback. Reagenda y cierre aprobados en staging con fixtures y rollback. Endpoint QR de staging coincide con fuente y pasó smoke HTTP. Publicación autorizada por Roy el 2 de diciembre. Tres migraciones aplicadas a producción y move-checkin v32 activo. Panel en publicación.
+- Auditoría. 14 pruebas locales aprobadas y recorrido de 37 vistas a 320, 390 y 1440 px sin errores JavaScript. Corregidos homónimos en búsqueda, recibos de clases, acceso al coach y teclado en CRM. Evidencia en .context/qa-cierre-reagenda del workspace padre.
+- Siguiente especificación. CRM En riesgo comparte filtro con Clientes activos. Definir criterios reales de seguimiento. Revisar informes por nombre y admisión QR de reservas externas validadas.

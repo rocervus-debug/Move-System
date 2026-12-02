@@ -554,7 +554,10 @@ body{
   display:flex;align-items:center;gap:10px;
   padding:13px 14px;cursor:pointer;transition:background .12s;
 }
-.sr-item:hover{background:var(--accent-bg);}
+button.sr-item {width:100%;border:0;background:none;text-align:left;font:inherit;color:var(--text)}
+.sr-item-label,.sr-item-sub {display:block}
+.sr-item:hover,.sr-item:focus-visible{background:var(--accent-bg);}
+.coach-card:focus {outline:2px solid var(--accent);outline-offset:2px}
 .sr-item:last-child{border-radius:0 0 14px 14px;}
 .sr-item-label{font-size:var(--fs-sm);font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sr-item-sub{font-size:var(--fs-xs);color:var(--text3);margin-top:1px;}
@@ -1127,6 +1130,7 @@ body{
   padding:3px;border-radius:10px;margin-bottom:20px;
   border:1px solid rgba(255,255,255,.07);
 }
+button.tab{border:0;background:transparent;font-family:inherit;}
 .tab{padding:7px 18px;border-radius:8px;font-size:var(--fs-sm);font-weight:600;color:var(--text3);cursor:pointer;transition:all .18s;letter-spacing:.1px;}
 .tab.active{
   background:color-mix(in srgb, var(--accent) 18%, transparent);color:var(--accent);
@@ -3556,9 +3560,14 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <script defer src="/core-ocupacion.js"></script>
 <script defer src="/core-agenda.js"></script>
 <script defer src="/core-ficha.js"></script>
+<script defer src="/core-reagenda.js"></script>
+<link rel="stylesheet" href="/design-system/core-reagenda.css">
+<script defer src="/core-busqueda.js"></script>
 <script defer src="/core-vencimientos.js"></script>
 <link rel="stylesheet" href="/design-system/core-vencimientos.css">
 <script defer src="/core-cobros.js"></script>
+<link rel="stylesheet" href="/design-system/core-turno.css">
+<script defer src="/core-turno.js"></script>
 <script defer src="/core-acceso.js"></script>
 </head>
 <body>
@@ -3890,7 +3899,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text4)" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="text" id="globalSearch" placeholder="Buscar… o ⌘K"
           oninput="handleGlobalSearch(this.value)"
-          onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='k'){event.preventDefault();openCmdK();return;}handleSearchKey(event)"
+          aria-label="Buscar en VELUM" onkeydown="handleSearchKey(event)"
           autocomplete="off" spellcheck="false"/>
         <span id="search-clear" style="display:none;cursor:pointer;color:var(--text3);font-size:var(--fs-xs);padding:0 2px;" onclick="closeSearch()">✕</span>
         <!-- Dropdown results -->
@@ -3973,6 +3982,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
             </div>
             <div id="gym-hoy-body"></div>
             <button type="button" id="core-reservar-lugar" class="btn btn-outline" hidden onclick="abrirMostradorDesdeInicio()">Reservar lugar</button>
+            <button type="button" data-abrir-turno class="btn btn-outline" hidden onclick="CoreTurno.abrir()">Turno de recepción</button>
           </section>
           <section class="core-hoy-renovaciones" aria-labelledby="core-renovaciones-titulo">
             <h3 id="core-renovaciones-titulo">Renovaciones</h3>
@@ -4344,6 +4354,8 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
         </div>
       </div>
 
+      <button type="button" data-abrir-turno class="btn btn-outline" hidden onclick="CoreTurno.abrir()" style="margin-bottom:12px">Turno de recepción</button>
+
       <!-- Day Picker Strip -->
       <div class="asist-day-strip" id="asist-day-strip"></div><p class="op-caption" id="asist-actualizado" role="status"></p>
 
@@ -4520,10 +4532,10 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
         </div>
       </div>
       <div class="tabs">
-        <div class="tab active" id="tab-btn-prospectos" onclick="switchCRMTab('prospectos')">Prospectos <span id="cnt-prospectos" style="opacity:.6"></span></div>
-        <div class="tab" id="tab-btn-activos" onclick="switchCRMTab('activos')">Clientes Activos <span id="cnt-activos" style="opacity:.6"></span></div>
-        <div class="tab" id="tab-btn-riesgo" onclick="switchCRMTab('riesgo')">En Riesgo <span id="cnt-riesgo" style="opacity:.6"></span></div>
-        <div class="tab" id="tab-btn-exclientes" onclick="switchCRMTab('exclientes')">Exclientes <span id="cnt-exclientes" style="opacity:.6"></span></div>
+        <button type="button" aria-pressed="true" class="tab active" id="tab-btn-prospectos" onclick="switchCRMTab('prospectos')">Prospectos <span id="cnt-prospectos" style="opacity:.6"></span></button>
+        <button type="button" aria-pressed="false" class="tab" id="tab-btn-activos" onclick="switchCRMTab('activos')">Clientes Activos <span id="cnt-activos" style="opacity:.6"></span></button>
+        <button type="button" aria-pressed="false" class="tab" id="tab-btn-riesgo" onclick="switchCRMTab('riesgo')">En Riesgo <span id="cnt-riesgo" style="opacity:.6"></span></button>
+        <button type="button" aria-pressed="false" class="tab" id="tab-btn-exclientes" onclick="switchCRMTab('exclientes')">Exclientes <span id="cnt-exclientes" style="opacity:.6"></span></button>
       </div>
       <div class="card" id="crm-table-wrap">
         <div id="crm-content"></div>
@@ -5641,7 +5653,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
                   <div class="field"><label>Texto del banner <span style="font-size:var(--fs-xs);color:var(--text3);">(vacío = sin banner)</span></label>
                     <input id="sf-promo-text" type="text" class="settings-input" placeholder="Ej: Primer mes con 30% off · Solo abril" maxlength="120" onblur="sfSaveField('promo_banner_text', this.value)"/>
                   </div>
-                  <div class="field"><label>Color de fondo</label>
+                  <div class="field"><label for="sf-promo-color-picker">Color de fondo</label>
                     <div style="display:flex;gap:8px;align-items:center;">
                       <input id="sf-promo-color-picker" type="color" value="#10E8A0" oninput="sfColorPickerChange('promo')" style="width:48px;height:42px;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:transparent;padding:2px;"/>
                       <input id="sf-promo-color" type="text" class="settings-input" placeholder="#10E8A0" maxlength="7" oninput="sfColorTextChange('promo')" onblur="sfSaveColor('promo')" style="flex:1;font-family:var(--fm);text-transform:uppercase;"/>
@@ -6116,7 +6128,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
                 <input id="cfg-mi-nombre-input" type="text" class="settings-input" style="width:100%;" placeholder="Tu nombre"/>
               </div>
               <div>
-                <label style="font-size:var(--fs-sm);font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Email</label>
+                <label for="cfg-mi-email" style="font-size:var(--fs-sm);font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Email</label>
                 <input id="cfg-mi-email" type="text" class="settings-input" style="width:100%;opacity:.6;cursor:not-allowed;" readonly/>
               </div>
             </div>
@@ -6348,6 +6360,24 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
     </div>
   </div>
 </div>
+
+<dialog id="reagenda-dialogo" aria-labelledby="reagenda-titulo">
+  <div class="reagenda-cab"><div><h2 id="reagenda-titulo">Reagendar reserva</h2><p id="reagenda-socio"></p></div>
+    <button type="button" class="btn btn-outline" id="reagenda-cerrar" aria-label="Cerrar reprogramación">Cerrar</button>
+  </div>
+  <label for="reagenda-origen">Reserva actual</label>
+  <select id="reagenda-origen"></select>
+  <div id="reagenda-cambio" hidden>
+    <label for="reagenda-fecha">Nueva fecha</label><input type="date" id="reagenda-fecha">
+    <label for="reagenda-destino">Nueva clase</label><select id="reagenda-destino"></select>
+    <p id="reagenda-lugar" hidden>Se intentará conservar el número de lugar. Si está ocupado, se asignará uno disponible.</p>
+  </div>
+  <p id="reagenda-estado" role="status" aria-live="polite"></p>
+  <div class="reagenda-pie">
+    <button type="button" class="btn btn-outline" id="reagenda-recargar" hidden>Actualizar reservas</button>
+    <button type="button" class="btn btn-primary" id="reagenda-confirmar" disabled>Confirmar cambio</button>
+  </div>
+</dialog>
 
 <!-- CLIENTE DETAIL PANEL -->
 <div class="detail-panel" id="clientePanel" style="z-index:460;">
@@ -9712,7 +9742,7 @@ function initRealtimeSubscriptions(){
 
 function doLogout(){
   document.querySelector('dialog[data-renovaciones]')?.close();
-  window.CoreCobros?.reset();
+  window.CoreTurno?.reset(); window.CoreCobros?.reset();
   ++intentoAcceso;
   clearSession();
   currentUser = null;
@@ -10756,6 +10786,7 @@ function roleAllowsSettings(panel){
 // DEBE re-invocarse después de applySidebarOrder() y applyVerticalModules(),
 // porque ambas reconstruyen o restauran items del nav.
 function applyRoleModules(){
+  window.CoreTurno?.actualizarAccesos();
   // Limpiar SIEMPRE lo que marcó una sesión anterior. Sin esto, si un admin inicia
   // sesión después de recepción en la misma pestaña (sin F5), heredaba los ocultos:
   // quitar la clase apaga la regla CSS, pero el style.display='none' inline se queda.
@@ -12199,6 +12230,7 @@ function renderHelpList(query){
 }
 
 function go(id, el){
+  window.CoreTurno?.actualizarAccesos();
   if(!document.getElementById('v-'+id)) return;
   // Guard por rol: cierra la puerta aunque llamen go() desde la consola o desde
   // un botón del nav móvil que sobrevivió al ocultamiento.
@@ -12654,7 +12686,8 @@ let _confirmResolve = null;
   const MODULES = [
     { label:'Resumen del negocio',       icon:'', nav:'dashboard' },
     { label:'Pagos',           icon:'', nav:'pagos' },
-    { label:'Clientes / CRM',  icon:'', nav:'crm' },
+    { label:'Clientes', icon:'', nav:'clientes' },
+    { label:'Prospectos / CRM', icon:'', nav:'crm' },
     { label:'Coaches',         icon:'', nav:'coaches' },
     { label:'Horario',         icon:'', nav:'horario' },
     { label:'Asistencia',      icon:'✓', nav:'asistencia' },
@@ -12704,34 +12737,11 @@ let _confirmResolve = null;
         action:()=>{ close(); const el=document.getElementById('nav-'+m.nav); if(el) go(m.nav,el); } });
     });
 
-    // Clientes
-    if(typeof clientesDB!=='undefined'){
-      clientesDB.filter(c=>(c.nombre||'').toLowerCase().includes(q)).slice(0,5).forEach(c=>{
-        _results.push({ type:'cliente', label:c.nombre||'—', icon:'', sub:`Cliente · ${c.plan||'Sin plan'}`,
-          action:()=>{ close(); const el=document.getElementById('nav-crm'); go('crm',el); setTimeout(()=>{ const s=document.getElementById('crm-search'); if(s){s.value=c.nombre;s.dispatchEvent(new Event('input'));} },200); } });
-      });
-    }
-
-    // Coaches
-    if(typeof coaches!=='undefined'){
-      coaches.filter(c=>(c.nombre||'').toLowerCase().includes(q)).slice(0,4).forEach(c=>{
-        _results.push({ type:'coach', label:c.nombre||'—', icon:'', sub:`Coach · ${c.rol||'—'}`,
-          action:()=>{ close(); const el=document.getElementById('nav-coaches'); go('coaches',el); } });
-      });
-    }
-
-    // Pagos (por nombre de cliente)
-    if(typeof pagos!=='undefined'){
-      const matchedPagos = pagos.filter(p=>(p.cliente||'').toLowerCase().includes(q)).slice(0,4);
-      matchedPagos.forEach(p=>{
-        _results.push({ type:'pago', label:p.cliente||'—', icon:'',
-          sub:`Pago · $${(p.monto||0).toLocaleString('es-MX')} · ${p.fecha||'—'}`,
-          action:()=>{ close(); const el=document.getElementById('nav-pagos'); go('pagos',el); } });
-      });
-    }
-
+    resultadosBusquedaCore(q,true).forEach(r=>_results.push({
+      ...r,sub:r.cat+' · '+r.sub,action:()=>{close();r.action();}
+    }));
     if(!_results.length){
-      document.getElementById('cmdk-results').innerHTML=`<div style="padding:20px;text-align:center;color:var(--text3);font-size:var(--fs-sm);">Sin resultados para "${q}"</div>`;
+      document.getElementById('cmdk-results').innerHTML=`<div style="padding:20px;text-align:center;color:var(--text3);font-size:var(--fs-sm);">Sin resultados para "${esc(q)}"</div>`;
       return;
     }
     _selected=0;
@@ -12770,7 +12780,7 @@ let _confirmResolve = null;
 
   // ── Keyboard shortcut ──
   document.addEventListener('keydown', e=>{
-    if((e.metaKey||e.ctrlKey)&&e.key==='k'){ e.preventDefault(); overlay.classList.contains('open')?close():open(); }
+    if(currentUser && (e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); overlay.classList.contains('open')?close():open(); }
     if(e.key==='Escape'&&overlay.classList.contains('open')) close();
   });
 
@@ -13804,8 +13814,11 @@ let currentCRMTab = 'prospectos';
 
 function switchCRMTab(tab){
   currentCRMTab = tab;
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  document.getElementById('tab-btn-'+tab).classList.add('active');
+  document.querySelectorAll('#v-crm button.tab').forEach(boton=>{
+    const activo=boton.id==='tab-btn-'+tab;
+    boton.classList.toggle('active',activo);
+    boton.setAttribute('aria-pressed',String(activo));
+  });
   renderCRM(tab);
 }
 
@@ -14250,12 +14263,6 @@ function hideKpiSkeleton() {
 (function initKeyboardShortcuts() {
   document.addEventListener('keydown', e => {
     const mod = e.metaKey || e.ctrlKey;
-    // Cmd/Ctrl+K → open search
-    if (mod && e.key === 'k') {
-      e.preventDefault();
-      const s = document.getElementById('globalSearch');
-      if (s) { s.focus(); s.select(); }
-    }
     // Cmd/Ctrl+N → nuevo lead
     if (mod && e.key === 'n') {
       e.preventDefault();
@@ -14637,7 +14644,7 @@ function renderCoaches(){
     const initials = (c.nombre||'?').split(' ').filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,2)||'?';
     const color = COACH_COLORS[idx % COACH_COLORS.length];
     const statusBadge = c.activo ? ['b-ok','Activo'] : ['b-gray','Inactivo'];
-    return `<div class="coach-card">
+    return `<div class="coach-card" tabindex="-1" data-coach-id="${esc(String(c.id))}">
       <div class="coach-av" style="background:${color};overflow:hidden;">${c.foto_url?`<img src="${esc(c.foto_url)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"/>`:initials}</div>
       <div class="coach-name">${esc(c.nombre)}</div>
       <div class="coach-spec">${esc(c.rol||'—')}${c.clases?` · ${esc(c.clases)}`:''}</div>
@@ -15453,6 +15460,7 @@ function openClientePanel(nombreCliente){
   if(gymConfig?.stripe_account_id && CoreCobros.canCreate()) accs.splice(1,0,'<button class="btn btn-outline" data-ficha-link>Crear enlace de cobro</button>');
   const actions=document.getElementById('cpanel-acciones');
   actions.innerHTML=accs.join('');
+  if(!homonimo && cliRec.id && puedeReservarMostrador()) agregarAccionReagenda(actions,cliRec.id);
   actions.querySelector('[data-ficha-pago]').onclick=()=>{closeClientePanel();openModal('pago');_pcSelect(nombreCliente);};
   const link=actions.querySelector('[data-ficha-link]');
   if(link) link.onclick=()=>{closeClientePanel();openCobrarLink(nombreCliente);};
@@ -20155,7 +20163,7 @@ async function saContextSwitch(gymId){
       currentUser.jwt = _impD.token;
     }
     if(typeof initAuthClient==='function') initAuthClient(currentUser.jwt);
-    window.CoreCobros?.reset();
+    window.CoreTurno?.reset(); window.CoreCobros?.reset();
     document.querySelector('dialog[data-renovaciones]')?.close();
     MOVE_GYM_ID = gymId;
     if(currentUser) currentUser.gym_id = gymId;
@@ -23941,14 +23949,13 @@ function printRecibo(pagoId){
   if(!p) return;
   const gymNombre=gymConfig.gym_nombre||localStorage.getItem('move_gym_nombre')||'VELUM';
   const gymTagline=gymConfig.gym_tagline||localStorage.getItem('move_tagline')||'';
-  const gymColor=gymConfig.gym_color||'#5DCAA5';
+  const gymColor=/^#[0-9a-f]{6}$/i.test(gymConfig.gym_color)?gymConfig.gym_color:'#21674F';
   const fecha=p.fecha?fmtDate(p.fecha):'—';
   const vence=p.vence&&p.vence!=='—'?fmtDate(p.vence):'—';
   const folio=String(p.id).replace(/-/g,'').slice(0,10).toUpperCase();
-  const esPaq=(p.plan||'').includes('Paquete');
-  const extraRow=esPaq&&p.clases_totales
-    ? `<div class="row"><span class="label">Clases incluidas</span><span class="value">${p.clases_totales} clases</span></div>`
-    : (p.vence&&p.vence!=='—'?`<div class="row"><span class="label">Vigencia hasta</span><span class="value">${vence}</span></div>`:'');
+  const clases=Number(p.clases_totales);
+  const extraRow=(clases>0?`<div class="row"><span class="label">Clases incluidas</span><span class="value">${clases} ${clases===1?'clase':'clases'}</span></div>`:'')+
+    (vence!=='—'?`<div class="row"><span class="label">Vigencia hasta</span><span class="value">${vence}</span></div>`:'');
   const congeladoNote=p.congelado
     ? `<div style="margin-top:14px;padding:8px 12px;background:#eff6ff;border-left:3px solid var(--blue);border-radius:4px;font-size:var(--fs-sm);color:#1d4ed8;">Membresía actualmente congelada</div>`
     : (p.dias_congelados>0?`<div style="margin-top:14px;padding:8px 12px;background:#f0fdf4;border-left:3px solid #22c55e;border-radius:4px;font-size:var(--fs-sm);color:#166534;">✓ Incluye ${p.dias_congelados} días adicionales por congelamiento</div>`:'');
@@ -23957,6 +23964,7 @@ function printRecibo(pagoId){
   const html=`<!DOCTYPE html><html lang="es">
 <head><meta charset="UTF-8"><title>Recibo — ${_eC}</title>
 <style>
+:root{--fs-xs:11px;--fs-sm:14px;--fs-base:16px;--fs-lg:22px;--fs-3xl:32px;--blue:#2563eb}
 *{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:'Helvetica Neue',Arial,sans-serif;background:#fff;color:#111;padding:48px 40px;max-width:480px;margin:0 auto;}
 .brand{font-size:var(--fs-sm);font-weight:900;letter-spacing:4px;color:${gymColor};margin-bottom:2px;}
@@ -23990,7 +23998,7 @@ hr{border:none;border-top:1.5px solid #e5e5e5;margin:20px 0;}
   <hr>
   <div class="total-wrap">
     <span class="total-label">Total pagado</span>
-    <span class="total-value">$${(p.monto||0).toLocaleString('es-MX')}</span>
+    <span class="total-value">$${Number(p.monto||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
   </div>
   <div class="folio">FOLIO ${folio}</div>
   <div class="no-print"><button class="print-btn" onclick="window.print()"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Imprimir / Guardar PDF</button></div>
@@ -24043,6 +24051,12 @@ async function deleteCliente(nombre, cliId, e){
   renderDashboard();
 }
 
+// Los pagos previos al contador pueden guardar NULL en vez de cero.
+function filtrarSaldoOriginal(consulta,total,usadas){
+  const q=consulta.eq('clases_totales',total);
+  return usadas?q.eq('clases_usadas',usadas):q.or('clases_usadas.is.null,clases_usadas.eq.0');
+}
+
 /// ── Descontar clase de un paquete ────────────────────────────────────
 async function descontarClase(id, btn){
   if(btn?.disabled) return; // evita doble-tap → descontar 2 clases
@@ -24050,6 +24064,7 @@ async function descontarClase(id, btn){
   if(!p){ toast('Paquete no encontrado ✕','✕'); return; }
   const restantes = (p.clases_totales||0) - (p.clases_usadas||0);
   if(restantes <= 0){ toast('Este paquete ya no tiene clases disponibles.','⚠️'); return; }
+  const ctx=contextoPagoGym(), usadas=p.clases_usadas||0, total=p.clases_totales;
   // ¿ya hizo check-in hoy? El QR (move-checkin) ya descuenta la clase al asistir; sin este
   // aviso, descontar manual además = 2 clases por 1 visita.
   let _yaCheckin = false;
@@ -24070,15 +24085,20 @@ async function descontarClase(id, btn){
     `Vas a descontar 1 ${_uSes} del paquete de ${p.cliente}. Quedarán ${restantes-1} de ${p.clases_totales||0}. Hazlo cuando ${_term('cliente').toLowerCase()==='atleta'?'el atleta':'el cliente'} asista.${_aviso}`,
     { title:`Descontar una ${_uSes}`, icon:'📋', danger:_yaCheckin, confirmText:_yaCheckin?'Descontar de todas formas':'Sí, descontar 1', cancelText:'Cancelar' }
   );
-  if(!_okDesc) return;
+  if(!_okDesc || !pagoGymVigente(ctx)) return;
   if(btn) btn.disabled = true;
-  const nuevasUsadas = (p.clases_usadas||0) + 1;
-  const { error } = await window.supabaseClient.from('pagos')
-    .update({ clases_usadas: nuevasUsadas })
-    .eq('id', id);
-  if(error){ if(btn) btn.disabled = false; toast('No se pudo descontar la clase ✕'+(error&&error.message?': '+error.message:''), '✕'); return; }
-  p.clases_usadas = nuevasUsadas;
-  const ahoraRestantes = (p.clases_totales||0) - nuevasUsadas;
+  const consulta=ctx.db.from('pagos').update({clases_usadas:usadas+1}).eq('gym_id',ctx.vista).eq('id',id);
+  const {data,error}=await filtrarSaldoOriginal(consulta,total,usadas).select('clases_totales,clases_usadas').maybeSingle();
+  if(btn) btn.disabled=false;
+  if(!pagoGymVigente(ctx)) return;
+  if(error){ toast('No se pudo descontar la clase: '+error.message,'✕'); return; }
+  if(!data){
+    toast('El saldo cambió. Revisa el paquete actualizado antes de descontar otra clase.','⚠️');
+    await loadPagosFromSupabase(); if(pagoGymVigente(ctx)) renderPagos();
+    return;
+  }
+  p.clases_usadas=data.clases_usadas;
+  const ahoraRestantes=data.clases_totales-data.clases_usadas;
   if(ahoraRestantes === 0){
     toast(`✓ Última clase de ${p.cliente} usada — paquete agotado`, '◈');
   } else {
@@ -24102,9 +24122,11 @@ function setSelectVal(selId, val){
   }
 }
 
+let saldoAlEditarPago=null;
 function openEditPago(id){
   const p = pagos.find(x=>String(x.id)===String(id));
   if(!p){ toast('Pago no encontrado ✕','✕'); return; }
+  saldoAlEditarPago={id:String(id),contexto:contextoPagoGym(),total:p.clases_totales??null,usadas:p.clases_usadas||0};
   document.getElementById('ep-id').value      = id;
   document.getElementById('ep-cliente').value = p.cliente||'';
   document.getElementById('ep-monto').value   = p.monto||'';
@@ -24131,6 +24153,8 @@ function openEditPago(id){
 async function saveEditPago(btn){
   if(btn?.disabled) return;
   const id      = document.getElementById('ep-id').value;
+  const saldo=saldoAlEditarPago;
+  if(!saldo || saldo.id!==String(id) || !pagoGymVigente(saldo.contexto)) return;
   const cliente = document.getElementById('ep-cliente').value.trim();
   const monto   = parseFloat(document.getElementById('ep-monto').value);
   const fecha   = document.getElementById('ep-fecha').value;
@@ -24139,8 +24163,7 @@ async function saveEditPago(btn){
   if(!fecha){ toast('La fecha de pago es obligatoria.','⚠️'); return; }
   const epPlan = document.getElementById('ep-plan').value;
   // Paquete = el pago original tiene contadores (nunca decidir por el nombre del plan)
-  const _origPago = (pagos||[]).find(x=>String(x.id)===String(id));
-  const epEsPaquete = _origPago ? _origPago.clases_totales != null : epPlan.includes('Paquete');
+  const epEsPaquete=saldo.total!=null;
   const epClasesTot = epEsPaquete ? (parseInt(document.getElementById('ep-clases-totales')?.value)||null) : null;
   const epClasesUsd = epEsPaquete ? (parseInt(document.getElementById('ep-clases-usadas')?.value)||0)   : 0;
   if(epEsPaquete){
@@ -24156,9 +24179,10 @@ async function saveEditPago(btn){
     metodo:    document.getElementById('ep-metodo').value,
     vence:     _epVence,
     notas:     document.getElementById('ep-notas').value.trim(),
-    clases_totales: epClasesTot,
-    clases_usadas:  epEsPaquete ? epClasesUsd : 0,
+
   };
+  const cambiaSaldo=epEsPaquete && (epClasesTot!==saldo.total || epClasesUsd!==saldo.usadas);
+  if(cambiaSaldo) Object.assign(updates,{clases_totales:epClasesTot,clases_usadas:epClasesUsd});
   // Confirmar si el cambio toca dinero (monto) o acceso (vencimiento) — evita ediciones accidentales.
   const _orig = (pagos||[]).find(x=>String(x.id)===String(id));
   if(_orig){
@@ -24173,7 +24197,16 @@ async function saveEditPago(btn){
     }
   }
   setBtnLoading(btn, true);
-  const { error } = await window.supabaseClient.from('pagos').update(updates).eq('id', id);
+  if(!pagoGymVigente(saldo.contexto)){setBtnLoading(btn,false);return;}
+  let consulta=saldo.contexto.db.from('pagos').update(updates).eq('gym_id',saldo.contexto.vista).eq('id',id);
+  if(cambiaSaldo) consulta=filtrarSaldoOriginal(consulta,saldo.total,saldo.usadas);
+  const {data,error}=await consulta.select('id').maybeSingle();
+  if(!pagoGymVigente(saldo.contexto)){setBtnLoading(btn,false);return;}
+  if(!error && !data){
+    setBtnLoading(btn,false); closeModal('edit-pago'); toast('El pago cambió. Revisa los datos actualizados antes de volver a editar.','⚠️');
+    await loadPagosFromSupabase(); if(pagoGymVigente(saldo.contexto)) renderPagos();
+    return;
+  }
   if(error){ setBtnLoading(btn,false); console.error('Error actualizando pago:', error); if(_handleSessionError(error))return; toast('No se pudo actualizar el pago ✕'+(error&&error.message?': '+error.message:''), '✕'); return; }
   closeModal('edit-pago');
   toast(`Pago de ${cliente} actualizado ✓`);
@@ -26417,48 +26450,7 @@ function handleGlobalSearch(q){
   _srSelectedIdx = -1;
   if(!q || q.length < 1){ panel.classList.remove('open'); return; }
 
-  const results = [];
-
-  // ── Fuzzy match helper ────────────────────────────────────────────
-  const fuzzy = (str, pattern) => {
-    str = (str||'').toLowerCase(); pattern = pattern.toLowerCase();
-    if(str.startsWith(pattern)) return 3;   // starts-with: highest score
-    if(str.includes(pattern)) return 2;     // substring: good
-    // fuzzy: all pattern chars appear in order
-    let pi=0;
-    for(let si=0; si<str.length && pi<pattern.length; si++) if(str[si]===pattern[pi]) pi++;
-    return pi===pattern.length ? 1 : 0;     // fuzzy match: lowest score, 0 = no match
-  };
-
-  // ── Clientes (union of clientesDB + pagos names) ──
-  const clientNames = new Set();
-  clientesDB.forEach(c=>{ if(c.nombre) clientNames.add(c.nombre); });
-  pagos.forEach(p=>{ if(p.cliente) clientNames.add(p.cliente); });
-  [...clientNames].map(n=>({n, s:fuzzy(n,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,5).map(x=>x.n).forEach(nombre=>{
-    const rec = clientesDB.find(c=>c.nombre===nombre)||{};
-    const tel = rec.telefono||'';
-    results.push({ cat:'Clientes', icon:'', label:nombre, sub: tel||'Sin teléfono',
-      action:`go('clientes',document.getElementById('nav-clientes'));setTimeout(()=>openClientePanel('${nombre.replace(/'/g,"\\'")}'),150)` });
-  });
-
-  // ── Leads / CRM ──
-  leads.map(l=>({l, s:Math.max(fuzzy(l.nombre,q), fuzzy(l.tel,q), fuzzy(l.email,q))})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,4).map(x=>x.l).forEach(l=>{
-    results.push({ cat:'CRM & Prospectos', icon:'', label:l.nombre, sub:l.estado||'',
-      action:`go('crm',document.getElementById('nav-crm'));setTimeout(()=>openDetail('${l.id}'),150)` });
-  });
-
-  // ── Coaches ──
-  coaches.map(c=>({c, s:fuzzy(c.nombre,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.c).forEach(c=>{
-    results.push({ cat:'Coaches', icon:'', label:c.nombre, sub:c.rol||'',
-      action:`go('coaches',document.getElementById('nav-coaches'));setTimeout(()=>openCoachDetail('${c.id}'),150)` });
-  });
-
-  // ── Pagos (nombres que no están ya en clientes) ──
-  const pagoNombres = [...new Set(pagos.filter(p=>(p.cliente||'').toLowerCase().includes(q)).map(p=>p.cliente))];
-  pagoNombres.filter(n=>![...clientNames].includes(n)).slice(0,3).forEach(nombre=>{
-    results.push({ cat:'Pagos', icon:'', label:nombre, sub:'Ver historial de pagos',
-      action:`go('pagos',document.getElementById('nav-pagos'));` });
-  });
+  const results = resultadosBusquedaCore(q);
 
   if(!results.length){
     panel.innerHTML = `<div class="sr-empty">Sin resultados para "<strong>${esc(q)}</strong>"</div>`;
@@ -26470,23 +26462,22 @@ function handleGlobalSearch(q){
   const byCat = {};
   results.forEach(r=>{ if(!byCat[r.cat]) byCat[r.cat]=[]; byCat[r.cat].push(r); });
 
-  let allItems = [];
-  panel.innerHTML = Object.entries(byCat).map(([cat, items])=>{
-    return `<div class="sr-cat">${cat}</div>` +
-      items.map(r=>{
-        const idx = allItems.length;
-        allItems.push(r.action);
-        return `<div class="sr-item" data-idx="${idx}" onclick="${r.action.replace(/"/g,'&quot;')};closeSearch()">
-          <span style="font-size:var(--fs-base);flex-shrink:0;">${r.icon}</span>
-          <div style="flex:1;min-width:0;">
-            <div class="sr-item-label">${esc(r.label)}</div>
-            ${r.sub?`<div class="sr-item-sub">${esc(r.sub)}</div>`:''}
-          </div>
-          <span class="sr-kbd">↵</span>
-        </div>`;
-      }).join('');
-  }).join('');
-  panel.dataset.items = JSON.stringify(allItems);
+  const acciones=[];
+  panel.innerHTML = Object.entries(byCat).map(([cat, items])=>
+    '<div class="sr-cat">'+esc(cat)+'</div>'+
+    items.map(r=>{
+      const idx=acciones.push(r.action)-1;
+      return `<button type="button" class="sr-item" data-idx="${idx}"><span style="flex:1;min-width:0">
+        <span class="sr-item-label">${esc(r.label)}</span><span class="sr-item-sub">${esc(r.sub||'')}</span>
+        </span><span class="sr-kbd" aria-hidden="true">↵</span></button>`;
+    }).join('')
+  ).join('');
+  panel.onclick=e=>{
+    const item=e.target.closest('.sr-item');
+    if(!item || !panel.contains(item))return;
+    closeSearch();document.body.classList.remove('msearch-open');
+    acciones[Number(item.dataset.idx)]();
+  };
   panel.classList.add('open');
 }
 
