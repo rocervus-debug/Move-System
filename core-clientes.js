@@ -28,6 +28,10 @@ window.CoreClientes=(()=>{
     const unico=personas.filter(c=>normalizar(c.nombre)===normalizar(cliente.nombre)).length===1;
     return compras.filter(p=>p.cliente_id!=null?String(p.cliente_id)===String(cliente.id):unico && normalizar(p.cliente)===normalizar(cliente.nombre));
   }
+  function identidadPendiente(cliente,personas,compras){
+    const homonimo=personas.filter(c=>normalizar(c.nombre)===normalizar(cliente.nombre)).length>1;
+    return homonimo && compras.some(p=>p.cliente_id==null && p.notas!=='__sin_pago__' && normalizar(p.cliente)===normalizar(cliente.nombre));
+  }
   function coincideFiltro(fila,filtro){
     if(filtro==='todos')return true;
     if(filtro==='activo')return ['activo','por-vencer'].includes(fila.estado);
@@ -58,6 +62,8 @@ window.CoreClientes=(()=>{
     document.getElementById('clientes-pagination')?.remove();
     document.querySelector('#v-clientes .op-toolbar').hidden=comercial;
     document.querySelector('#v-clientes .op-extra').hidden=comercial;
+    const revisar=document.getElementById('clientes-revisar-identidad');
+    if(revisar)revisar.hidden=!window.CoreIdentidad?.permitido();
     botones(null,prospectos);aviso.replaceChildren();
     if(comercial){
       document.getElementById('clientes-kpis').textContent='';
@@ -85,7 +91,7 @@ window.CoreClientes=(()=>{
     if(!vigente())return;
     const pagosListos=contextoPagosInicio && contextoPagosInicio.gym===MOVE_GYM_ID && contextoPagosInicio.user===currentUser && contextoPagosInicio.token===currentUser?.jwt;
     const filas=personas.map(c=>{
-      const homonimo=personas.filter(p=>normalizar(p.nombre)===normalizar(c.nombre)).length>1;
+      const homonimo=identidadPendiente(c,personas,compras);
       const hist=historialCliente(c,personas,compras);
       return {...c,...estado(c,homonimo||!pagosListos?null:estados[c.id],hist,_hoyMX()),...(homonimo?{detalle:'Requiere revisión de identidad'}:{}),homonimo,historial:hist};
     });
@@ -126,5 +132,5 @@ window.CoreClientes=(()=>{
     b.onclick=async()=>{b.disabled=true;if(directorio)await loadClientesFromSupabase();await loadPagosFromSupabase();await loadLeadsFromSupabase();render();};
     root.append(' ',b);
   }
-  return {normalizar,estado,historialCliente,coincideFiltro,render};
+  return {normalizar,estado,historialCliente,identidadPendiente,coincideFiltro,render};
 })();

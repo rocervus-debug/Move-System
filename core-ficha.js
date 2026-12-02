@@ -1,8 +1,8 @@
 // Resumen de la ficha. Acceso, saldo de clases y domiciliación tienen orígenes distintos.
 async function cargarResumenFicha(cliente, historial, identidadAmbigua=false){
-  const root=document.getElementById('cpanel-resumen'), gym=MOVE_GYM_ID, user=currentUser;
+  const root=document.getElementById('cpanel-resumen'), gym=MOVE_GYM_ID, user=currentUser, ficha=window._fichaClienteActual;
   const role=user?.rol;
-  const visible=()=>root?.isConnected && MOVE_GYM_ID===gym && currentUser===user && currentUser?.rol===role;
+  const visible=()=>root?.isConnected && MOVE_GYM_ID===gym && currentUser===user && currentUser?.rol===role && (!ficha || window._fichaClienteActual===ficha);
   if(!root || !cliente.id || !gym || !user) return;
   const write=(key,value)=>{if(visible()) root.querySelector('[data-fact="'+key+'"]').textContent=value;};
   const hoy=_hoyMX();

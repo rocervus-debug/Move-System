@@ -71,6 +71,14 @@ Deno.serve(async (req: Request) => {
       const email = (customer.email || '').toLowerCase().trim();
       if (!gymId || !packageId || !email) return json({ error: 'gym, package_id y email son requeridos.' }, 400);
 
+      const requestedId = Number(body.cliente_id || 0);
+      let clienteQuery = db.from('clientes').select('id,nombre,email').eq('gym_id', gymId);
+      clienteQuery = requestedId ? clienteQuery.eq('id', requestedId) : clienteQuery.eq('email', email);
+      const { data: cliRow, error: cliError } = await clienteQuery.maybeSingle();
+      if (cliError || (requestedId && !cliRow)) return json({ error: 'No se pudo identificar al cliente de esta sede.' }, 409);
+      if (cliRow && String(cliRow.email || '').toLowerCase().trim() !== email) return json({ error: 'El correo no coincide con la ficha seleccionada.' }, 409);
+      const clienteId = cliRow?.id ?? null;
+
       const { data: pkg } = await db.from('packages').select('id, name, price_mxn, duration_days, num_classes, gym_id, is_active, billing_type').eq('id', packageId).maybeSingle();
       if (!pkg || pkg.gym_id !== gymId || !pkg.is_active) return json({ error: 'Paquete no disponible.' }, 400);
       if (pkg.billing_type !== 'recurring') return json({ error: 'Ese paquete no es de mensualidad domiciliada.' }, 400);
@@ -94,7 +102,7 @@ Deno.serve(async (req: Request) => {
         if (existing.status==='open' && existing.url) return json({ok:true,checkout_url:existing.url,session_id:existing.id});
         if (existing.status==='complete') return json({error:'El cliente ya completó el pago. Actualiza los movimientos.'},409);
       }
-      const meta = { core_checkout: 'tracked', gym_id: String(gymId), package_id: String(pkg.id), customer_email: email, customer_name: customer.name || '', customer_phone: customer.phone || '', velum_member_sub: 'true', velum_fee_pct: '0' };
+      const meta = { cliente_id: clienteId ? String(clienteId) : '', core_checkout: 'tracked', gym_id: String(gymId), package_id: String(pkg.id), customer_email: email, customer_name: customer.name || '', customer_phone: customer.phone || '', velum_member_sub: 'true', velum_fee_pct: '0' };
       // Stripe procesa la domiciliación directamente en la cuenta del gimnasio.
       const subData: Record<string, unknown> = { metadata: meta };
 
@@ -111,8 +119,6 @@ Deno.serve(async (req: Request) => {
       }, stripeSecret, gym.stripe_account_id) as { id: string; url: string };
 
       // Poblar cliente_id si el atleta ya existe en este gym (lookup por email).
-      const { data: cliRow } = await db.from('clientes').select('id').eq('gym_id', gymId).eq('email', email).maybeSingle();
-      const clienteId = cliRow?.id ?? null;
 
       const {error: saveError} = await db.from('member_subscriptions').insert({
         gym_id:gymId, package_id:pkg.id, cliente_id:clienteId, cliente_nombre:customer.name || null,

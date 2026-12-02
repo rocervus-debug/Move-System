@@ -105,12 +105,26 @@ Deno.serve(async (req: Request) => {
       monto?: number | string;   // MXN (ej: 999 o 999.50) — se ignora si viene package_id
       descripcion?: string;      // ej: "Mensualidad Mayo" — se ignora si viene package_id
       package_id?: number | string; // cobrar un PAQUETE del gym: precio del servidor + extiende membresía
+      cliente_id?: number;
       cliente_nombre?: string;
       cliente_email?: string;
     };
     try { body = await req.json(); } catch { return json({ error: 'Body inválido.' }, 400); }
 
     const { tipo = 'pago_unico', monto, descripcion, package_id, cliente_nombre, cliente_email } = body;
+    const db = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const requestedId = Number(body.cliente_id || 0);
+    let clienteId: number | null = null;
+    if (requestedId || cliente_email) {
+      let query = db.from('clientes').select('id,email').eq('gym_id', gymId);
+      query = requestedId ? query.eq('id', requestedId) : query.eq('email', String(cliente_email).toLowerCase().trim());
+      const { data: socio, error: socioError } = await query.maybeSingle();
+      if (socioError || (requestedId && !socio)) return json({ error: 'No se pudo identificar al cliente de esta sede.' }, 409);
+      clienteId = socio?.id ?? null;
+    }
+
 
     if (tipo === 'suscripcion') {
       // El modo suscripción se retiró de esta función: sin package_id el webhook no puede
@@ -133,9 +147,6 @@ Deno.serve(async (req: Request) => {
     }
 
     // ── Gym: cuenta conectada ───────────────────────────
-    const db = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { data: gym, error: gymErr } = await db
       .from('gyms')
       .select('id, nombre, stripe_account_id, stripe_charges_enabled')
@@ -178,6 +189,7 @@ Deno.serve(async (req: Request) => {
     // cobro es de un paquete) → la rama manual_link de stripe-webhook registra el pago
     // en `pagos`; con paquete además extiende la membresía (vence + clases).
     const meta: Record<string, string> = {
+      cliente_id: clienteId ? String(clienteId) : '',
       source: 'manual_link',
       gym_id: String(gymId),
       cliente: cliente_nombre || 'Cliente',
