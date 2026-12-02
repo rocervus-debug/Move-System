@@ -1,5 +1,16 @@
 # VELUM — Tablero de seguimiento
 
+## Corte vigente · Cobrar y renovar con contexto · 2 diciembre 2026
+
+- [x] SPEC aprobada por Roy: `specs/2026-12-02_cobros_contexto.md`.
+- [x] Entrada de cobro diferencia registrar dinero recibido de enviar enlace, preservando socio por ID.
+- [x] Registro manual compara cobertura actual y compra nueva; explica fecha de pago/vencimiento, clases y ausencia de cobro automático. Los campos se bloquean durante el guardado y los resultados tardíos conservan confirmación explícita.
+- [x] Enlaces muestran cobertura, condiciones del paquete y mensualidad existente; la generación permanece pendiente de pago. Un resultado incierto dirige a revisar movimientos antes de crear otro.
+- [x] 155 pruebas automatizadas, sintaxis de cinco módulos/nueve scripts inline, preview390/1440 y revisión independiente ESCUDO/CENTINELA sin hallazgos abiertos. Detalle `specs/2026-12-02_cobros_verificacion.md`.
+- [~] Publicación autorizada por Roy («Sí dale»); envío e integración en curso. No hay cambios backend, RLS ni migraciones.
+- Corte anterior Jornada: PR32 integrado en `f2517c7`; publicación verificada en https://myvelum.app/app, ocho archivos idénticos y carga sin errores. Evidencia workspace padre `.context/jornada-recepcion/PUBLICACION.md`.
+
+
 ## Corte vigente · Jornada de recepción · 2 diciembre 2026
 
 - [x] SPEC aprobada por Roy: `specs/2026-12-02_jornada_recepcion.md`.
@@ -7,7 +18,7 @@
 - [x] Asistencia reúne búsqueda por socio, plan y reservas; llegada con protección de doble clic, contexto y actualización concurrente.
 - [x] Inicio usa siete días como Clientes y presenta pendientes de hoy/atrasados con acciones directas. Estados desconocidos nunca se muestran como cero confirmado.
 - [x] Verificación de este corte: 142 pruebas automatizadas, sintaxis JS/inline, preview 390/1440 y jornada SQL en staging con rollback. Detalle en `specs/2026-12-02_jornada_verificacion.md`.
-- [~] Publicación autorizada por Roy («Sí autorizo»); envío e integración del corte en curso. Sin migraciones ni cambios de funciones Edge.
+- [x] Publicado con autorización de Roy en PR32 / `f2517c7`; ocho archivos verificados y carga pública sin errores. Sin migraciones ni cambios de funciones Edge.
 - Reconciliación del corte anterior: PR #31 quedó integrado en `2a248ac`; su publicación se verificó en `.context/clientes-siguiente/PUBLICACION.md` del workspace padre. Las notas históricas inferiores no sustituyen este estado.
 
 Última actualización: 2026-07-06 (2ª pasada) · Lo mantiene: NÚCLEO

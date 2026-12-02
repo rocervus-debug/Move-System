@@ -6,7 +6,7 @@ window.CoreCobros = (function core(){
   const date = value => {
     if (!value) return 'Por confirmar';
     const d = new Date(value.length === 10 ? value + 'T12:00:00Z' : value);
-    return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-MX',{day:'numeric',month:'long',timeZone:'America/Mexico_City'}) : 'Por confirmar';
+    return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Mexico_City'}) : 'Por confirmar';
   };
   const host = () => document.getElementById('domi-body');
   const context = () => ({gym:MOVE_GYM_ID, id:currentUser?.id, token:currentUser?.jwt, role:currentUser?.rol});
@@ -50,6 +50,19 @@ window.CoreCobros = (function core(){
     if(p.stripe_sub_id || p.source==='domiciliacion' || method.includes('domiciliaci')) return 'Recurrente';
     if(method.includes('(link)') || method.includes('(storefront)') || ['manual_link','storefront','atleta_renewal'].includes(p.source)) return 'Pago único';
     return 'Frecuencia por confirmar';
+  }
+  function condiciones(plan,mensual=false,libre=false){
+    if(libre)return 'Monto libre: no incluye un paquete ni promete clases o vigencia. Revisa el concepto con el cliente.';
+    if(!plan)return 'Elige un paquete para revisar qué recibirá el cliente.';
+    const partes=[];
+    if(plan.unlimited_classes)partes.push('Acceso sin límite de clases');
+    else if(Number(plan.num_classes)>0)partes.push(plan.num_classes+' clases incluidas');
+    else partes.push('Acceso por tiempo');
+    if(Number(plan.duration_days)>0)partes.push('Vigencia del paquete: '+plan.duration_days+' días');
+    else partes.push('Vigencia por confirmar');
+    partes.push(mensual?'Cobro automático mensual después de que el cliente lo autorice.':'Un solo pago; no activa cobros automáticos.');
+    partes.push('La fecha de vencimiento se confirma al procesar el pago. Las clases anteriores conservan su propia vigencia.');
+    return partes.join(' · ');
   }
   function makeRows(paid,links,subs){
     const sessions = new Set(paid.map(p => p.stripe_session_id).filter(Boolean));
@@ -166,7 +179,7 @@ window.CoreCobros = (function core(){
       if (settled && Number(p.velum_commission_mxn)>0) items.push(['Comisión histórica de VELUM',money(p.velum_commission_mxn)]);
       items.push(['Neto del cobro',settled?money(p.net_to_gym_mxn):'Por confirmar'],['Disponible en Stripe',date(p.stripe_available_on)]);
     } else if (row.kind==='link'){
-      items.push(['Vigencia',date(p.vence)]);
+      items.push(['Enlace válido hasta',date(p.vence)]);
       if (/^[A-Za-z0-9_-]{16,64}$/.test(p.token) && new Date(p.vence)>new Date()) share=`${location.origin}/pagar/${p.token}`;
     } else {items.push(['Correo del cliente',p.customer_email||'Por confirmar']);}
     const cancellable=canCreate() && (row.kind==='link' || (row.kind==='sub' && p.status==='incomplete' && !p.stripe_subscription_id));
@@ -214,7 +227,7 @@ window.CoreCobros = (function core(){
     if (!current(ctx) || !canCreate()) throw Error('Vuelve a iniciar sesión en tu gimnasio.');
     const res=await fetch(`${supabaseUrl}/functions/v1/${name}`,{method:'POST',headers:{'Content-Type':'application/json',apikey:window._ANON_KEY||'',Authorization:'Bearer '+ctx.token},body:JSON.stringify(body)});
     const data=await res.json();
-    if (!res.ok || data.error) throw Error(data.error||'No se pudo completar la operación.');
+    if (!res.ok || data.error){const error=Error(data.error||'No se pudo completar la operación.');error.servidor=true;throw error;}
     return data;
   }
   function shareFields(){
@@ -238,16 +251,20 @@ window.CoreCobros = (function core(){
   function resume(){
     const saved=catalogReturn;
     catalogReturn=null;
-    if (saved && current(saved.ctx)) create(saved.name,true,saved.email);
+    if (saved && current(saved.ctx)) create(saved.name,true,saved.email,null,saved.clienteId);
   }
   async function create(name='',monthly=false,email='',received=null,clienteId=null){
     if (!canCreate()) {toast('Se necesita acceso de administración del gimnasio para crear un cobro.','✕');return;}
     const ctx=context();
-    const box=openBox('Crear cobro','<p class="hint" role="status">Cargando tu catálogo…</p>');
+    const box=openBox('Enviar enlace para pagar','<p class="hint" role="status">Cargando tu catálogo…</p>');
     let plans,a;
     try {
+      const directorio=contextoClientesInicio;
+      if(!directorio || directorio.gym!==ctx.gym || directorio.user!==currentUser || directorio.token!==ctx.token)await loadClientesFromSupabase();
+      if(!current(ctx) || !box.open)return;
+      if(!contextoClientesInicio || contextoClientesInicio.gym!==ctx.gym || contextoClientesInicio.token!==ctx.token)throw Error('Directorio por confirmar');
       [plans,a]=await Promise.all([
-        pages(()=>scoped('packages','id,name,price_mxn,billing_type',ctx).eq('is_active',true).order('sort_order').order('id')),account(ctx)
+        pages(()=>scoped('packages','id,name,price_mxn,billing_type,duration_days,num_classes,unlimited_classes',ctx).eq('is_active',true).order('sort_order').order('id')),account(ctx)
       ]);
     } catch {
       if(current(ctx) && box.open) {
@@ -274,12 +291,12 @@ window.CoreCobros = (function core(){
     const f=document.createElement('form');
     f.innerHTML=`<label class="field">Cliente<input name="member" class="fieldinput" list="vc-members" required maxlength="160" placeholder="Nombre del cliente"></label>
       <datalist id="vc-members">${members.map(c=>`<option value="${html(c.nombre+' · Socio #'+(c.numero_cliente??c.id))}"></option>`).join('')}</datalist>
-      <fieldset class="vc-types"><legend>Tipo de cobro</legend><div class="choice"><label><input type="radio" name="frequency" value="once"> Pago único</label><label><input type="radio" name="frequency" value="month"> Mensualidad</label></div></fieldset>
+      <fieldset class="vc-types"><legend>Tipo de cobro</legend><div class="choice"><label><input type="radio" name="frequency" value="once"> Pago único</label><label><input type="radio" name="frequency" value="month"> Mensual recurrente</label></div></fieldset>
       <label class="field">Concepto<select class="fieldinput" name="plan"></select></label>
       <div class="vc-free"><label class="field">Monto en MXN<input class="fieldinput" name="amount" type="number" min="10" step="0.01" inputmode="decimal"></label><label class="field">Descripción<input class="fieldinput" name="description" maxlength="200" placeholder="Por ejemplo, clase individual"></label></div>
       <div class="vc-new" hidden><p class="hint">Crea una mensualidad en tu catálogo para poder cobrarla.</p>${btn('addplan','Crear mensualidad')}</div>
       <label class="field"><span class="vc-email-label"></span><input class="fieldinput" type="email" name="email" autocomplete="email"></label>
-      <p class="hint vc-total" aria-live="polite"></p><p class="hint vc-first" hidden>El primer pago se realiza cuando el cliente autoriza la mensualidad.</p><p class="message" role="alert"></p><button class="primary wide" type="submit">Generar enlace</button>`;
+      <section class="vc-context" aria-label="Plan actual"><h3>Plan actual</h3><p class="vc-current" role="status"></p><button type="button" class="linkbtn vc-context-retry" hidden>Actualizar plan</button></section><section class="vc-context" aria-label="Con este enlace"><h3>Con este enlace</h3><p class="hint vc-total" aria-live="polite"></p><p class="hint vc-conditions"></p><p class="hint">Crear el enlace no registra dinero recibido ni activa el plan. El cliente debe completar el pago.</p></section><p class="hint vc-first" hidden>El primer pago se realiza cuando el cliente autoriza la mensualidad.</p><p class="message" role="alert"></p><button class="primary wide" type="submit">Generar enlace</button>`;
     box.querySelector('[role=status]').replaceWith(f);
     const fields=f.elements, submit=f.querySelector('[type=submit]'), err=f.querySelector('[role=alert]');
     const etiqueta=c=>c.nombre+' · Socio #'+(c.numero_cliente??c.id);
@@ -288,10 +305,46 @@ window.CoreCobros = (function core(){
     fields.frequency.value=monthly?'month':'once';
     const customer=()=>members.find(c=>etiqueta(c)===fields.member.value.trim());
     fields.email.value=email || customer()?.email || '';
-    let previousEmail=fields.email.value;
+    let previousEmail=fields.email.value, previousCustomerId=customer()?.id??null, lecturaPlan=0, sending=false, incierto=false;
+    const hoy=()=>typeof _hoyMX==='function'?_hoyMX():new Date().toISOString().slice(0,10);
+    const fechaResumen=hoy();
+    const valido=()=>current(ctx) && box.open && canCreate() && fechaResumen===hoy();
+    async function planActual(){
+      const n=++lecturaPlan,c=customer(),texto=f.querySelector('.vc-current'),retry=f.querySelector('.vc-context-retry');
+      retry.hidden=true;
+      if(!c){texto.textContent='Elige un socio del directorio para consultar su plan. Si es una persona nueva, revisa sus datos antes de enviar.';return;}
+      texto.textContent='Consultando el plan de '+c.nombre+'…';
+      const vigente=()=>valido() && n===lecturaPlan && customer()?.id===c.id;
+      try{
+        const listo=x=>x?.gym===ctx.gym && x.user===currentUser && x.token===ctx.token;
+        if(!listo(contextoClientesInicio)||!listo(contextoPagosInicio))await Promise.all([loadClientesFromSupabase(),loadPagosFromSupabase()]);
+        if(!vigente())return;
+        const resultado=await CoreClientes.consultar(contextoPagoGym(),vigente,[c.id]);
+        if(!vigente())return;
+        const fila=resultado.filas.find(f=>String(f.id)===String(c.id));
+        if(!fila || fila.estado==='por-confirmar')throw Error();
+        texto.textContent='Socio #'+(c.numero_cliente??c.id)+' · '+fila.label+' · '+fila.detalle+(fila.vence?' · Hasta '+date(fila.vence):'');
+        const automatica=document.createElement('span');automatica.className='hint vc-renovacion';automatica.textContent='Renovación automática: por confirmar.';texto.append(automatica);
+        try{
+          const correo=String(c.email||'').trim().toLowerCase();
+          const unico=correo && members.filter(m=>String(m.email||'').trim().toLowerCase()===correo).length===1;
+          const consultas=[scoped('member_subscriptions','cliente_id,status,cancel_at_period_end,current_period_end',ctx).eq('cliente_id',c.id).in('status',['active','trialing','past_due','incomplete','unpaid','paused'])];
+          if(unico)consultas.push(scoped('member_subscriptions','cliente_id,status,cancel_at_period_end,current_period_end',ctx).is('cliente_id',null).eq('customer_email',correo).in('status',['active','trialing','past_due','incomplete','unpaid','paused']));
+          const results=await Promise.all(consultas);
+          if(!vigente())return;
+          if(results.some(r=>r.error || !Array.isArray(r.data)))throw Error();
+          const subs=results.flatMap(r=>r.data),sub=subs.find(r=>['active','trialing','past_due','unpaid'].includes(r.status))||subs[0];
+          automatica.textContent=sub?(['past_due','unpaid'].includes(sub.status)?'Ya hay una mensualidad con un pago por resolver. Revísala antes de crear otro cobro.':sub.status==='incomplete'?'Ya hay una mensualidad pendiente de activación o de confirmar el primer pago. Revísala antes de generar otra.':sub.status==='paused'?'Ya hay una mensualidad pausada. Revísala antes de crear otro cobro.':sub.cancel_at_period_end?'La renovación automática está cancelada para el fin del periodo.':'Ya tiene una mensualidad automática. Este enlace sería un cobro adicional.'):'No se encontró una mensualidad activa vinculada a esta ficha.';
+          if(!unico && !sub)automatica.textContent='Renovación automática: por confirmar. Revisa las mensualidades antes de crear otra.';
+        }catch{if(vigente())automatica.textContent='No se pudo confirmar la renovación automática. Revisa las mensualidades antes de crear otra.';}
+      }catch{if(vigente()){texto.textContent='Plan actual por confirmar. No se ha modificado su acceso.';retry.hidden=false;}}
+    }
+    f.querySelector('.vc-context-retry').onclick=planActual;
     fields.member.oninput=()=>{
-      if(!fields.email.value || fields.email.value===previousEmail) fields.email.value=customer()?.email||'';
-      previousEmail=customer()?.email||'';
+      const siguiente=customer(),id=siguiente?.id??null;
+      if(id!==previousCustomerId || !fields.email.value || fields.email.value===previousEmail)fields.email.value=siguiente?.email||'';
+      previousCustomerId=id;previousEmail=siguiente?.email||'';
+      planActual();
     };
     const recurring=()=>fields.frequency.value==='month';
     function price(){
@@ -301,7 +354,8 @@ window.CoreCobros = (function core(){
       fields.amount.disabled=fields.description.disabled=!free;
       const p=plans.find(p=>String(p.id)===fields.plan.value);
       f.querySelector('.vc-total').textContent=p?`Importe del enlace · ${money(p.price_mxn)} MXN${recurring()?' al mes':''}`:'';
-      submit.disabled=!free && (!p || Number(p.price_mxn)<10);
+      f.querySelector('.vc-conditions').textContent=condiciones(p,recurring(),free);
+      submit.disabled=sending || incierto || (!free && (!p || Number(p.price_mxn)<10));
       if(p && Number(p.price_mxn)<10) err.textContent='El mínimo para cobrar con tarjeta es $10 MXN.';
       else err.textContent='';
     }
@@ -319,7 +373,7 @@ window.CoreCobros = (function core(){
     fields.plan.onchange=price;
     f.querySelector('[data-act=addplan]').onclick=()=>{
       if(!current(ctx) || !canCreate()) return;
-      catalogReturn={ctx,name:fields.member.value,email:fields.email.value};
+      catalogReturn={ctx,name:fields.member.value,email:fields.email.value,clienteId:customer()?.id};
       box.close();openModal('paquete');
       const billing=document.getElementById('pk-cobro');
       if(billing){billing.value='recurring';billing.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -327,29 +381,40 @@ window.CoreCobros = (function core(){
     options();
     if(received && !monthly){fields.plan.value='free';fields.amount.value=received.monto;fields.description.value=received.concepto||'';price();}
     fields.member.focus();
-    let sending=false;
+    planActual();
     f.onsubmit=async event=>{
       event.preventDefault();
-      if(sending || submit.disabled || !current(ctx) || !canCreate() || !f.reportValidity()) return;
+      if(current(ctx) && fechaResumen!==hoy()){err.textContent='Cambió el día. Cierra y vuelve a abrir el cobro para actualizar el resumen.';submit.disabled=true;return;}
+      if(sending || incierto || submit.disabled || !valido() || !f.reportValidity()) return;
       const rec=recurring(), member=customer()?.nombre||fields.member.value.trim(), address=fields.email.value.trim(), free=fields.plan.value==='free';
       if(!member || (free && !fields.description.value.trim())){err.textContent='Escribe el nombre y el concepto del cobro.';return;}
+      if(!customer() && (members.some(c=>CoreClientes.normalizar(c.nombre)===CoreClientes.normalizar(member)) || / · Socio #/.test(member))){err.textContent='Elige al socio del directorio para confirmar su identidad.';return;}
       const body=rec?{action:'create_link',package_id:fields.plan.value,cliente_id:customer()?.id,customer:{name:member,email:address,cliente_id:customer()?.id}}:
         {tipo:'pago_unico',cliente_id:customer()?.id,cliente_nombre:member,cliente_email:address||undefined,...(free?{monto:Number(fields.amount.value),descripcion:fields.description.value.trim()}:{package_id:Number(fields.plan.value)})};
       sending=true;submit.disabled=true;submit.textContent='Generando enlace…';err.textContent='';
+      const controles=Array.from(f.elements),previos=controles.map(c=>c.disabled);
+      controles.forEach(c=>c.disabled=true);
       try{
         const result=await edge(rec?'velum-member-subscription':'velum-stripe-charge',body,ctx);
-        if(!current(ctx)) return;
+        if(!valido()) return;
         if(!result.ok) throw Error('No se pudo generar el enlace.');
         const url=shareUrl(rec?result.checkout_url:result.url);
         if(box.open){
-          const resultBox=openBox('Enlace listo',`<p class="hint">${rec?'La mensualidad recurrente comenzará cuando':'El pago único se confirmará cuando'} ${html(member)} complete el pago.</p>`+shareFields());
+          const resultBox=openBox('Enlace listo · pendiente de pago',facts([['Cliente',member],['Tipo de cobro',rec?'Mensual recurrente':'Pago único'],['Estado',rec?'Pendiente de activación':'Pendiente de pago']])+`<p class="hint">${rec?'La mensualidad recurrente comenzará cuando':'El pago único se confirmará cuando'} ${html(member)} complete el pago. Todavía no hay dinero recibido por este enlace.</p>`+shareFields());
           configureShare(resultBox,url,rec);
         }
         if(host()?.closest('.view')?.classList.contains('active')) render();
       } catch(e){
-        if(current(ctx) && box.open) err.textContent=e.message||'No se pudo generar el enlace.';
+        if(valido()){
+          incierto=true;
+          err.textContent=(e.servidor?e.message+' ':'')+'No pudimos confirmar si el enlace se creó. Revisa los movimientos antes de generar otro.';
+          const revisar=document.createElement('button');revisar.type='button';revisar.className='secondary';revisar.textContent='Revisar movimientos';
+          revisar.onclick=()=>{if(!current(ctx))return;box.close();go('domiciliados',document.getElementById('nav-domiciliados'));render();};err.append(revisar);
+        }
       } finally {
-        sending=false;submit.disabled=false;submit.textContent='Generar enlace';
+        sending=false;
+        if(valido() && !incierto){controles.forEach((c,i)=>c.disabled=previos[i]);price();}
+        submit.disabled=incierto || !valido();submit.textContent=incierto?'Resultado por confirmar':'Generar enlace';
       }
     };
   }
@@ -372,5 +437,5 @@ window.CoreCobros = (function core(){
     if(!totals.size) return '';
     return `<details><summary>Cobros del mes por canal</summary>${facts(Array.from(totals,([k,v])=>[names[k],money(v/100)]))}</details>`;
   }
-  return {render,create,canCreate,reset,resume,mobileCharge,reviewActivation,frequency};
+  return {render,create,canCreate,reset,resume,mobileCharge,reviewActivation,frequency,condiciones};
 })();
