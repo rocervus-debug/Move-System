@@ -3564,6 +3564,9 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <link rel="stylesheet" href="/design-system/core-reagenda.css">
 <script defer src="/core-busqueda.js"></script>
 <script defer src="/core-clientes.js"></script>
+<script defer src="/core-recepcion.js"></script>
+<link rel="stylesheet" href="/design-system/core-recepcion.css">
+<script defer src="/core-reportes.js"></script>
 <script defer src="/core-alta.js"></script>
 <script defer src="/core-seguimiento.js"></script>
 <script defer src="/core-personas-integracion.js"></script>
@@ -3996,11 +3999,16 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
           <section class="core-hoy-renovaciones" aria-labelledby="core-renovaciones-titulo">
             <h3 id="core-renovaciones-titulo">Renovaciones</h3>
             <button type="button" data-estado="por-vencer" onclick="abrirRenovacionesHoy(this.dataset.estado)">
-              <span>Por vencer · 14 días</span><strong id="core-hoy-por-vencer">—</strong><span aria-hidden="true">›</span>
+              <span>Por vencer · 7 días</span><strong id="core-hoy-por-vencer">—</strong><span aria-hidden="true">›</span>
             </button>
             <button type="button" data-estado="vencido" onclick="abrirRenovacionesHoy(this.dataset.estado)">
-              <span>Acceso vencido o agotado</span><strong id="core-hoy-vencido">—</strong><span aria-hidden="true">›</span>
+              <span>Membresía vencida</span><strong id="core-hoy-vencido">—</strong><span aria-hidden="true">›</span>
             </button>
+            <p id="core-hoy-planes-estado" class="core-hoy-vacio" role="status"></p>
+          </section>
+          <section class="core-hoy-pendientes" aria-labelledby="core-hoy-pendientes-titulo">
+            <div class="core-hoy-encabezado"><h3 id="core-hoy-pendientes-titulo">Pendientes de hoy</h3><button type="button" class="core-hoy-link" onclick="CoreSeguimiento.abrir()">Ver todos</button></div>
+            <div id="core-hoy-pendientes" aria-live="polite"></div>
           </section>
         </div>
       </section>
@@ -4296,7 +4304,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
           </div>
           <div class="card" id="dash-retencion-card">
             <div class="card-header">
-              <div class="card-title" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Retención</div>
+              <div class="card-title" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Pagos de socios</div>
               <span class="card-sub" id="dash-ret-label">vs mes anterior</span>
             </div>
             <div id="dash-ret-body" style="padding:4px 0 8px;">
@@ -4364,6 +4372,15 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       </div>
 
       <button type="button" data-abrir-turno class="btn btn-outline" hidden onclick="CoreTurno.abrir()" style="margin-bottom:12px">Turno de recepción</button>
+
+      <section id="core-recepcion" class="core-recepcion" aria-label="Atender a un cliente" hidden>
+        <label for="core-recepcion-buscar">¿A quién atendemos?</label>
+        <form onsubmit="event.preventDefault();CoreRecepcion.buscar()">
+          <input id="core-recepcion-buscar" type="search" placeholder="Nombre, número o teléfono" autocomplete="off">
+          <button type="submit" class="btn btn-primary">Buscar cliente</button>
+        </form>
+        <p data-aviso role="status"></p><div data-resultados></div>
+      </section>
 
       <!-- Day Picker Strip -->
       <div class="asist-day-strip" id="asist-day-strip"></div><p class="op-caption" id="asist-actualizado" role="status"></p>
@@ -4513,11 +4530,11 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       <div id="retencion-kpis" class="kpi-grid" style="margin-bottom:20px;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
         <div class="card" id="ret-chart-wrap">
-          <div class="sh"><div class="sh-title">Retención mensual (últimos 6 meses)</div></div>
+          <div class="sh"><div class="sh-title">Socios con pago en el mes (últimos 6 meses)</div></div>
           <div id="ret-chart"></div>
         </div>
         <div class="card" id="churn-chart-wrap">
-          <div class="sh"><div class="sh-title">Bajas por mes</div></div>
+          <div class="sh"><div class="sh-title">Socios sin pago en el mes</div></div>
           <div id="churn-chart"></div>
         </div>
       </div>
@@ -13060,45 +13077,28 @@ document.addEventListener('click',e=>{
 // ═══════════════════════════════════════════════════════════════════
 // RETENCIÓN & CHURN
 // ═══════════════════════════════════════════════════════════════════
-function renderRetencion(){
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-
-  // ── Construir lista única de clientes ──
-  const nombresSet = new Set([
-    ...clientesDB.map(c=>c.nombre).filter(Boolean),
-    ...pagos.map(p=>(p.cliente||'').trim()).filter(Boolean)
-  ]);
-  const todosClientes = [...nombresSet];
-
-  // ── Cómputos generales ──
-  // LTV promedio: total pagado / clientes con al menos 1 pago
-  const clientesConPago = todosClientes.filter(n=>pagos.some(p=>(p.cliente||'').trim()===n&&p.notas!=='__sin_pago__'));
-  const ltvMap = {};
-  clientesConPago.forEach(n=>{
-    ltvMap[n] = pagos.filter(p=>(p.cliente||'').trim()===n&&p.notas!=='__sin_pago__').reduce((s,p)=>s+(p.monto||0),0);
-  });
-  const ltvProm = clientesConPago.length ? Math.round(Object.values(ltvMap).reduce((a,b)=>a+b,0)/clientesConPago.length) : 0;
-
-  // Activos ahora (vence en el futuro)
-  const activosHoy = todosClientes.filter(n=>{
-    const ultPago = pagos.filter(p=>(p.cliente||'').trim()===n&&p.vence&&p.vence!=='—'&&p.notas!=='__sin_pago__').sort((a,b)=>(b.vence||'').localeCompare(a.vence||''))[0];
-    if(!ultPago) return false;
-    return new Date(ultPago.vence+'T12:00:00') >= hoy;
-  }).length;
-
-  // Clientes en riesgo: vencido hace +15 días sin renovar (excluir pases de día)
-  const hace15 = new Date(hoy); hace15.setDate(hoy.getDate()-15);
-  const enRiesgo = todosClientes.map(nombre=>{
-    const ps = pagos.filter(p=>(p.cliente||'').trim()===nombre&&p.notas!=='__sin_pago__'&&!esPaseDia(p.plan)).sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
-    const ult = ps[0]||null;
-    if(!ult||!ult.vence||ult.vence==='—') return null;
-    const vDate = new Date(ult.vence+'T12:00:00');
-    const diasVen = Math.floor((hoy-vDate)/(1000*60*60*24));
-    if(diasVen < 15) return null;
-    const cliRec = clientesDB.find(c=>c.nombre===nombre)||{};
-    const tel = (cliRec.telefono||(ult.telefono)||'').replace(/\D/g,'');
-    return { nombre, diasVencido: diasVen, plan: ult.plan||'—', vence: ult.vence, tel, ltv: ltvMap[nombre]||0 };
-  }).filter(Boolean).sort((a,b)=>b.diasVencido-a.diasVencido);
+async function renderRetencion(){
+  const turno=CoreReportes.nuevaLectura(),ctx=contextoPagoGym();
+  const kpis=document.getElementById('retencion-kpis');
+  if(roleOcultaDinero())return;
+  kpis.textContent='Consultando reportes…';
+  for(const id of ['ret-chart','churn-chart','riesgo-list'])document.getElementById(id)?.replaceChildren();
+  let reporte;
+  try{reporte=await CoreReportes.consultar();}
+  catch(e){
+    if(CoreReportes.lecturaVigente(turno)&&pagoGymVigente(ctx)){
+      kpis.textContent=e.message;
+      const reintentar=document.createElement('button');reintentar.className='btn btn-outline';reintentar.textContent='Actualizar';
+      reintentar.onclick=async()=>{await loadClientesFromSupabase();await loadPagosFromSupabase();if(pagoGymVigente(ctx))renderRetencion();};kpis.append(reintentar);
+    }return;
+  }
+  if(!reporte || !CoreReportes.lecturaVigente(turno))return;
+  const hoy=new Date(reporte.hoy+'T00:00:00');
+  const todosClientes=reporte.filas;
+  const clientesConPago=todosClientes.filter(c=>c.pagos.length);
+  const ltvProm=clientesConPago.length?Math.round(clientesConPago.reduce((s,c)=>s+c.total,0)/clientesConPago.length):0;
+  const activosHoy=todosClientes.filter(c=>['activo','por-vencer'].includes(c.estado)).length;
+  const enRiesgo=reporte.riesgo;
 
   // ── Retención/Churn por mes (últimos 6 meses) ──
   const meses6 = [];
@@ -13110,24 +13110,17 @@ function renderRetencion(){
     const finMes    = new Date(y,m+1,0,23,59,59);
 
     // Activos en ese mes = tenían un pago vigente ese mes
-    const activosEseMes = todosClientes.filter(nombre=>{
-      return pagos.some(p=>{
-        if((p.cliente||'').trim()!==nombre||!p.vence||p.vence==='—'||p.notas==='__sin_pago__') return false;
-        const vDate=new Date(p.vence+'T12:00:00');
-        const fDate=new Date((p.fecha||p.vence)+'T00:00:00');
-        return fDate<=finMes && vDate>=inicioMes;
-      });
-    });
-    const total = activosEseMes.length;
-
-    // Renovaron ese mes = hicieron un pago dentro de ese mes
-    const renovaron = activosEseMes.filter(nombre=>{
-      return pagos.some(p=>{
-        if((p.cliente||'').trim()!==nombre||!p.fecha||p.notas==='__sin_pago__') return false;
-        const pDate=new Date(p.fecha+'T00:00:00');
-        return pDate>=inicioMes && pDate<=finMes;
-      });
-    }).length;
+    const activosEseMes = todosClientes.filter(c=>c.pagos.some(p=>{
+      if(!p.vence || p.vence==='—')return false;
+      const vDate=new Date(p.vence+'T12:00:00');
+      const fDate=new Date((p.fecha||p.vence)+'T00:00:00');
+      return fDate<=finMes && vDate>=inicioMes;
+    }));
+    const total=activosEseMes.length;
+    const renovaron=activosEseMes.filter(c=>c.pagos.some(p=>{
+      if(!p.fecha)return false;
+      const fecha=new Date(p.fecha+'T00:00:00');return fecha>=inicioMes && fecha<=finMes;
+    })).length;
 
     const tasa = total>0 ? Math.round((renovaron/total)*100) : 0;
     const churn = total - renovaron;
@@ -13141,30 +13134,40 @@ function renderRetencion(){
   // ── KPIs ──
   document.getElementById('retencion-kpis').innerHTML = `
     <div class="kpi-card" style="--kpi-color:var(--ok)">
-      <div class="kpi-label">Retención Promedio</div>
+      <div class="kpi-label">Con pago en el mes</div>
       <div class="kpi-value">${tasaProm}%</div>
-      <div class="kpi-meta">Últimos 6 meses</div>
+      <div class="kpi-meta">Promedio de los últimos 6 meses</div>
     </div>
     <div class="kpi-card" style="--kpi-color:var(--danger)">
-      <div class="kpi-label">Tasa de bajas del mes</div>
+      <div class="kpi-label">Sin pago en el mes</div>
       <div class="kpi-value">${churnMes}</div>
-      <div class="kpi-meta">No renovaron</div>
+      <div class="kpi-meta">Entre socios con vigencia en el mes</div>
     </div>
     <div class="kpi-card" style="--kpi-color:var(--accent)">
-      <div class="kpi-label">Activos Hoy</div>
+      <div class="kpi-label">Activos confirmados</div>
       <div class="kpi-value">${activosHoy}</div>
-      <div class="kpi-meta">Membresía vigente</div>
+      <div class="kpi-meta">Con acceso vigente</div>
     </div>
     <div class="kpi-card" style="--kpi-color:#a78bfa">
-      <div class="kpi-label">LTV Promedio</div>
+      <div class="kpi-label">Pagado por socio</div>
       <div class="kpi-value">$${ltvProm.toLocaleString('es-MX')}</div>
-      <div class="kpi-meta">Por cliente</div>
+      <div class="kpi-meta">Promedio de pagos identificados</div>
     </div>
     <div class="kpi-card" style="--kpi-color:var(--warn)">
       <div class="kpi-label">En Riesgo</div>
       <div class="kpi-value">${enRiesgo.length}</div>
       <div class="kpi-meta">Vencidos +15 días</div>
     </div>`;
+
+  const aviso=CoreReportes.aviso(reporte);
+  if(aviso){
+    const p=document.createElement('div');p.className='clientes-vacio';p.style.gridColumn='1 / -1';p.textContent=aviso;
+    const b=document.createElement('button');b.className='btn btn-outline';b.textContent='Actualizar';b.onclick=()=>{if(reporte.vigente())renderRetencion();};p.append(' ',b);
+    if(reporte.pendientes.length && window.CoreIdentidad?.permitido()){
+      const revisar=document.createElement('button');revisar.className='btn btn-outline';revisar.textContent='Revisar identidad';revisar.onclick=()=>{if(reporte.vigente())CoreIdentidad.abrir();};p.append(' ',revisar);
+    }
+    kpis.append(p);
+  }
 
   // ── Gráfica retención ──
   const maxTasa = 100;
@@ -13204,7 +13207,7 @@ function renderRetencion(){
   const riesgoEl = document.getElementById('riesgo-list');
   if(riesgoEl){
     if(!enRiesgo.length){
-      riesgoEl.innerHTML=`<div class="empty-state"><div class="empty-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><div class="empty-title">Sin clientes en riesgo</div><div class="empty-sub">Todos renovaron recientemente.</div></div>`;
+      riesgoEl.innerHTML=`<div class="empty-state"><div class="empty-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><div class="empty-title">Sin clientes en riesgo</div><div class="empty-sub">No hay socios confirmados con más de 15 días de vencimiento.</div></div>`;
     } else {
       riesgoEl.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:var(--fs-xs);">
         <thead><tr style="color:var(--text3);border-bottom:1px solid var(--border);">
@@ -13212,7 +13215,7 @@ function renderRetencion(){
           <th style="text-align:left;padding:8px 12px;font-weight:600;">Último plan</th>
           <th style="text-align:left;padding:8px 12px;font-weight:600;">Venció</th>
           <th style="text-align:left;padding:8px 12px;font-weight:600;">Días sin renovar</th>
-          <th style="text-align:left;padding:8px 12px;font-weight:600;">LTV</th>
+          <th style="text-align:left;padding:8px 12px;font-weight:600;">Total pagado</th>
           <th style="padding:8px 12px;"></th>
         </tr></thead>
         <tbody>` +
@@ -13222,12 +13225,12 @@ function renderRetencion(){
           const waBtn = numWA.length>=12
             ? `<a href="https://wa.me/${numWA}?text=${msgWA}" target="_blank" rel="noopener"
                  style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;background:rgba(37,211,102,.15);color:var(--wa);font-size:var(--fs-sm);font-weight:700;text-decoration:none;border:1px solid rgba(37,211,102,.3);">${WA_SVG} WA</a>`
-            : `<button onclick="openClientePanel('${esc(c.nombre)}')"
+            : `<button data-cliente-id="${esc(String(c.id))}" onclick="abrirSocioReporte(this.dataset.clienteId)"
                  style="padding:5px 10px;border-radius:8px;background:var(--card2);color:var(--text3);font-size:var(--fs-sm);font-weight:600;border:1px dashed var(--border);cursor:pointer;">Ver</button>`;
           const urgColor = c.diasVencido>45?'var(--danger)':c.diasVencido>30?'var(--warn)':'var(--text)';
-          return `<tr style="border-bottom:1px solid var(--border);cursor:pointer;" onclick="go('clientes',document.getElementById('nav-clientes'));setTimeout(()=>openClientePanel('${esc(c.nombre)}'),180)">
+          return `<tr style="border-bottom:1px solid var(--border);cursor:pointer;" data-cliente-id="${esc(String(c.id))}" onclick="abrirSocioReporte(this.dataset.clienteId)">
             <td style="padding:10px 12px;font-weight:700;color:var(--text);">
-              <div style="display:flex;align-items:center;gap:8px;">${getAvatarHTML(c.nombre,28)} ${esc(c.nombre)}</div>
+              <div style="display:flex;align-items:center;gap:8px;">${getAvatarHTML(c.nombre,28)} ${esc(c.nombre)}</div><div class="cliente-secundario">Socio #${esc(String(c.numero_cliente??c.id))}</div>
             </td>
             <td style="padding:10px 12px;color:var(--text3);">${esc(c.plan)}</td>
             <td style="padding:10px 12px;color:var(--text3);">${c.vence}</td>
@@ -13241,28 +13244,12 @@ function renderRetencion(){
   }
 }
 
-function exportRetencionCSV(){
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-  const nombresSet = new Set([...clientesDB.map(c=>c.nombre).filter(Boolean),...pagos.map(p=>(p.cliente||'').trim()).filter(Boolean)]);
-  const hace15 = new Date(hoy); hace15.setDate(hoy.getDate()-15);
-  const rows = [['Cliente','Plan','Vencimiento','Días vencido','LTV ($)']];
-  [...nombresSet].forEach(nombre=>{
-    const ps = pagos.filter(p=>(p.cliente||'').trim()===nombre&&p.notas!=='__sin_pago__').sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
-    const ult = ps[0]||null;
-    if(!ult||!ult.vence||ult.vence==='—') return;
-    const vDate = new Date(ult.vence+'T12:00:00');
-    const dias = Math.floor((hoy-vDate)/(1000*60*60*24));
-    if(dias<15) return;
-    const ltv = ps.reduce((s,p)=>s+(p.monto||0),0);
-    rows.push([nombre, ult.plan||'—', ult.vence, dias, ltv]);
-  });
-  const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = 'data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
-  a.download = `clientes_en_riesgo_${_hoyMX()}.csv`;
-  a.click();
-  toast('CSV exportado', '📥');
+function abrirSocioReporte(id){
+  if(roleBlocksView('clientes'))return;
+  const c=clientesDB.find(c=>String(c.id)===String(id) && (c.gym_id==null || String(c.gym_id)===String(MOVE_GYM_ID)));
+  if(c){go('clientes',document.getElementById('nav-clientes'));openClientePanel(c.nombre,c.id);}
 }
+function exportRetencionCSV(){return CoreReportes.exportar('riesgo');}
 
 // ═══════════════════════════════════════════════════════════════════
 // CALENDARIO DE VENCIMIENTOS
@@ -15675,46 +15662,7 @@ function importarClientesCSV(){
 }
 
 // ─── Exportar CSV de clientes ──────────────────────────────────────
-function exportarClientesCSV(){
-  if(typeof roleOcultaDinero==='function' && roleOcultaDinero()){
-    if(typeof toast==='function') toast('No tienes acceso a esta información','\u{1F512}',2500);
-    return;
-  }
-
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-  const mapaConteo = {};
-  pagos.forEach(p=>{
-    const n=(p.cliente||'').trim(); if(!n) return;
-    if(!mapaConteo[n]){ mapaConteo[n]={ultimo:p,total:1}; return; }
-    mapaConteo[n].total++;
-    if((p.vence||'')>(mapaConteo[n].ultimo.vence||'')) mapaConteo[n].ultimo=p;
-  });
-
-  const _estCsv = estadoMembresiaPorCliente();
-  const filas = [['Nombre','Teléfono','Plan','Vencimiento','Estado','Tipo','Total Pagos','Total Pagado']];
-  Object.entries(mapaConteo).forEach(([nombre,datos])=>{
-    const c=datos.ultimo;
-    // Estado por regla canónica (misma que el panel/kiosco); pase de día no se marca vencido
-    let estado='Sin fecha';
-    const _e=_estCsv.get(nombre);
-    if(_e){ estado = _e.congelado?'Congelado':!_e.acceso?(_e.agotado||_e.mejorVence?'Vencido':'Sin fecha'):(_e.diasRest!=null&&_e.diasRest<=14?'Por vencer':'Activo'); }
-    else if(c.vence&&c.vence.length>=10 && esPaseDia(c.plan)){
-      const diff=Math.ceil((new Date(c.vence+'T12:00:00')-hoy)/(1000*60*60*24));
-      estado = diff<0?'Sin fecha':'Activo';
-    }
-    const tipo = pagos.filter(p=>(p.cliente||'').trim()===nombre).some(p=>!esPaseDia(p.plan))?'Paquete':'Pase de Día';
-    const totalPagado = pagos.filter(p=>(p.cliente||'').trim()===nombre).reduce((s,p)=>s+p.monto,0);
-    filas.push([nombre,c.telefono||'',c.plan||'',c.vence||'',estado,tipo,datos.total,totalPagado]);
-  });
-
-  const csv = filas.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href=url; a.download=`MOVE_Clientes_${_hoyMX()}.csv`;
-  a.click(); URL.revokeObjectURL(url);
-  toast('Clientes exportados ✓','📥');
-}
+function exportarClientesCSV(){return CoreReportes.exportar('clientes');}
 
 // ─── Lazy loader: XLSX se carga solo cuando se necesita ───────────
 let _xlsxLoading = false;
@@ -15739,74 +15687,7 @@ function exportarClientesXLSX(){
 
   ensureXLSX(_doExportarClientesXLSX);
 }
-function _doExportarClientesXLSX(){
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-
-  // ── Hoja 1: Directorio ──
-  const _estXlsx = estadoMembresiaPorCliente();
-  const dirRows = [['Nombre','Teléfono','Email','Cumpleaños','Plan Actual','Vencimiento','Estado','Total Pagos','Total Pagado ($)','Tipo','LTV ($)','Portal Enviado']];
-  const nombresSet = new Set([...clientesDB.map(c=>c.nombre).filter(Boolean),...pagos.map(p=>(p.cliente||'').trim()).filter(Boolean)]);
-  [...nombresSet].forEach(nombre=>{
-    const cliRec = clientesDB.find(c=>c.nombre===nombre)||{};
-    const ps = pagos.filter(p=>(p.cliente||'').trim()===nombre&&p.notas!=='__sin_pago__').sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
-    const ult = ps[0]||null;
-    // Estado por regla canónica (misma que el panel/kiosco)
-    let estado='Sin fecha';
-    const _e=_estXlsx.get(nombre);
-    if(_e){ estado = _e.congelado?'Congelado':!_e.acceso?(_e.agotado||_e.mejorVence?'Vencido':'Sin fecha'):(_e.diasRest!=null&&_e.diasRest<=14?'Por vencer':'Activo'); }
-    else if(ult&&ult.vence&&ult.vence.length>=10 && esPaseDia(ult.plan)){
-      const diff=Math.ceil((new Date(ult.vence+'T12:00:00')-hoy)/(1000*60*60*24));
-      estado = diff<0?'Sin fecha':'Activo';
-    }
-    const tipo = ps.some(p=>!esPaseDia(p.plan))?'Paquete':'Pase de Día';
-    const ltv  = ps.reduce((s,p)=>s+p.monto,0);
-    const portalEnviado = cliRec.portal_token ? 'Sí' : 'No';
-    dirRows.push([
-      nombre, cliRec.telefono||'', cliRec.email||'', cliRec.cumpleanos||'',
-      ult?ult.plan:'—', ult?ult.vence||'—':'—', estado, ps.length, ltv, tipo, ltv, portalEnviado
-    ]);
-  });
-
-  // ── Hoja 2: Todos los pagos ──
-  const pagosRows = [['Fecha','Cliente','Plan','Monto ($)','Método','Vencimiento','Teléfono','Tipo Pago','Notas']];
-  [...pagos].filter(p=>p.notas!=='__sin_pago__').sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).forEach(p=>{
-    const esAbono = (p.notas||'').startsWith('[ABONO');
-    const notasClean = esAbono ? (p.notas||'').replace(/\[ABONO[^\]]*\]\s*/,'') : (p.notas||'');
-    pagosRows.push([p.fecha||'',p.cliente||'',p.plan||'',p.monto||0,p.metodo||'',p.vence||'',p.telefono||'',esAbono?'Abono':'Completo',notasClean]);
-  });
-
-  // ── Hoja 3: En riesgo (vencidos +15 días) ──
-  const hace15=new Date(hoy); hace15.setDate(hoy.getDate()-15);
-  const riesgoRows=[['Cliente','Plan','Vencimiento','Días vencido','LTV ($)','Teléfono']];
-  [...nombresSet].forEach(nombre=>{
-    const ps=pagos.filter(p=>(p.cliente||'').trim()===nombre&&p.notas!=='__sin_pago__').sort((a,b)=>(b.vence||'').localeCompare(a.vence||''));
-    const ult=ps[0]||null;
-    if(!ult||!ult.vence||ult.vence==='—') return;
-    const dias=Math.floor((hoy-new Date(ult.vence+'T12:00:00'))/(1000*60*60*24));
-    if(dias<15) return;
-    const ltv=ps.reduce((s,p)=>s+p.monto,0);
-    const cliRec=clientesDB.find(c=>c.nombre===nombre)||{};
-    riesgoRows.push([nombre,ult.plan||'—',ult.vence,dias,ltv,cliRec.telefono||'']);
-  });
-
-  const wb = XLSX.utils.book_new();
-  const ws1 = XLSX.utils.aoa_to_sheet(dirRows);
-  const ws2 = XLSX.utils.aoa_to_sheet(pagosRows);
-  const ws3 = XLSX.utils.aoa_to_sheet(riesgoRows);
-
-  // Set column widths
-  ws1['!cols'] = [{wch:22},{wch:14},{wch:20},{wch:12},{wch:18},{wch:12},{wch:10},{wch:10},{wch:14},{wch:12},{wch:10},{wch:14}];
-  ws2['!cols'] = [{wch:12},{wch:22},{wch:18},{wch:10},{wch:14},{wch:12},{wch:14},{wch:12},{wch:25}];
-  ws3['!cols'] = [{wch:22},{wch:18},{wch:12},{wch:12},{wch:12},{wch:14}];
-
-  XLSX.utils.book_append_sheet(wb, ws1, 'Directorio');
-  XLSX.utils.book_append_sheet(wb, ws2, 'Pagos');
-  XLSX.utils.book_append_sheet(wb, ws3, 'En Riesgo');
-
-  const gymNombre = (gymConfig.gym_nombre||'MOVE').replace(/[^a-zA-Z0-9]/g,'_');
-  XLSX.writeFile(wb, `${gymNombre}_Clientes_${_hoyMX()}.xlsx`);
-  toast('Excel exportado (3 hojas) ✓','📊');
-}
+function _doExportarClientesXLSX(){return CoreReportes.exportar('excel');}
 
 // ─── Exportar CSV de pagos ─────────────────────────────────────────
 function exportarPagosCSV(){
@@ -16257,52 +16138,30 @@ function renderMetaMensual(ingresosMes){
 // OJO: NO renombrar a renderRetencion — colisiona con la vista completa de Retención
 // (otra función con ese nombre arriba), y la última definición ganaba, rompiendo la vista.
 function renderRetencionWidget(){
-  const el  = document.getElementById('dash-ret-body');
-  const lbl = document.getElementById('dash-ret-label');
-  if(!el) return;
-  const hoy = new Date();
-  const mesActual   = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
-  const mesAnterior = (() => { const d=new Date(hoy); d.setMonth(d.getMonth()-1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; })();
-
-  const clientesMesAnt  = new Set(pagos.filter(p=>(p.fecha||'').startsWith(mesAnterior)).map(p=>(p.cliente||'').trim()).filter(Boolean));
-  const clientesMesAct  = new Set(pagos.filter(p=>(p.fecha||'').startsWith(mesActual )).map(p=>(p.cliente||'').trim()).filter(Boolean));
-  const clientesNuevos  = [...clientesMesAct].filter(c=>!clientesMesAnt.has(c)).length;
-  const renovaron       = [...clientesMesAnt].filter(c=>clientesMesAct.has(c)).length;
-  const totalAnt        = clientesMesAnt.size;
-  const tasaRet         = totalAnt>0 ? Math.round((renovaron/totalAnt)*100) : null;
-
-  const MESES_ES2=['Jan','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  if(lbl) lbl.textContent = `${MESES_ES2[hoy.getMonth()-1]||'mes ant.'} → ${MESES_ES2[hoy.getMonth()]}`;
-
-  if(tasaRet===null){
-    el.innerHTML=`<div style="font-size:var(--fs-xs);color:var(--text3);">Sin datos del mes anterior aún.</div>`;
+  const el=document.getElementById('dash-ret-body'),lbl=document.getElementById('dash-ret-label');
+  if(!el)return;
+  const resumen=CoreReportes.actividadActual();
+  if(!resumen){
+    if(lbl)lbl.textContent='Por confirmar';
+    el.textContent=roleOcultaDinero()?'Información no disponible para este rol.':'Actualiza clientes y pagos para confirmar la actividad.';
     return;
   }
-  const color = tasaRet>=70?'var(--ok)':tasaRet>=40?'var(--warn)':'var(--danger)';
-  const emoji = tasaRet>=70?'':tasaRet>=40?'':'';
+  const meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const mesTexto=fecha=>meses[Number(fecha.slice(5))-1]+' '+fecha.slice(0,4);
+  if(lbl)lbl.textContent=mesTexto(resumen.anterior)+' → '+mesTexto(resumen.actual);
   el.innerHTML=`
     <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px;">
-      <span style="font-size:var(--fs-3xl);font-weight:800;color:${color};">${tasaRet}%</span>
-      <span style="font-size:var(--fs-xs);color:var(--text3);">retención</span>
+      <span style="font-size:var(--fs-3xl);font-weight:800;color:var(--accent);">${resumen.tasa===null?'—':resumen.tasa+'%'}</span>
+      <span style="font-size:var(--fs-xs);color:var(--text3);">volvió a pagar</span>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px;">
-      <div style="text-align:center;padding:8px;background:var(--card2);border-radius:8px;border:1px solid var(--border);">
-        <div style="font-size:var(--fs-base);font-weight:800;color:var(--text);">${totalAnt}</div>
-        <div style="font-size:var(--fs-xs);color:var(--text3);text-transform:uppercase;">Mes ant.</div>
-      </div>
-      <div style="text-align:center;padding:8px;background:rgba(16,185,129,.08);border-radius:8px;border:1px solid rgba(16,185,129,.2);">
-        <div style="font-size:var(--fs-base);font-weight:800;color:var(--ok);">${renovaron}</div>
-        <div style="font-size:var(--fs-xs);color:var(--text3);text-transform:uppercase;">Renovaron</div>
-      </div>
-      <div style="text-align:center;padding:8px;background:color-mix(in srgb, var(--accent) 8%, transparent);border-radius:8px;border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);">
-        <div style="font-size:var(--fs-base);font-weight:800;color:var(--accent);">${clientesNuevos}</div>
-        <div style="font-size:var(--fs-xs);color:var(--text3);text-transform:uppercase;">Nuevos</div>
-      </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px;">
+      ${[[resumen.previos,'Mes anterior'],[resumen.repiten,'Ambos meses'],[resumen.soloActual,'Solo este mes']].map(([n,label])=>`<div style="text-align:center;padding:8px;background:var(--card2);border-radius:8px;border:1px solid var(--border);"><div style="font-size:var(--fs-base);font-weight:800;color:var(--text);">${n}</div><div style="font-size:var(--fs-xs);color:var(--text3);">${label}</div></div>`).join('')}
     </div>
-    <div style="font-size:var(--fs-sm);color:${color};font-weight:700;">${emoji} ${tasaRet>=70?'Excelente retención':tasaRet>=40?'Retención aceptable':'Retención baja — revisa clientes vencidos'}</div>
-    <div style="font-size:var(--fs-xs);color:var(--text4);margin-top:6px;border-top:1px solid var(--border);padding-top:6px;">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg> <em>Clientes del mes anterior que renovaron este mes ÷ total del mes anterior</em>
-    </div>`;
+    <p style="font-size:var(--fs-xs);color:var(--text3);">${resumen.tasa===null?'Sin socios identificados con pagos el mes anterior. ':'Persona que pagó en ambos meses ÷ personas que pagaron el mes anterior. '}Un plan vigente puede no requerir otro pago este mes.</p>`;
+  if(resumen.pendientes){
+    const aviso=document.createElement('p');aviso.className='cliente-secundario';
+    aviso.textContent=resumen.pendientes+' '+(resumen.pendientes===1?'pago pendiente':'pagos pendientes')+' de vincular ($'+resumen.totalPendiente.toLocaleString('es-MX')+'). Se conservan en pagos y no se cuentan como socios.';el.append(aviso);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -27307,6 +27166,7 @@ function detalleDesdeTarjeta(btn){
   abrirDetalleClase(h.id,h.hora,h.tipo,h.coach_nombre,h.cupo,h.base_id);
 }
 async function loadClasesOperativas(){
+  window.CoreRecepcion?.iniciar();
   const lectura=++_asistLectura,scope=MOVE_GYM_ID;
   document.getElementById('asist-actualizado').textContent='';
   const el     = document.getElementById('asist-clases-list');
@@ -28688,19 +28548,36 @@ async function cancelarReservaAdmin(reservaId, nombre){
 }
 
 async function marcarPresenteReserva(reservaId,nombre,horarioId,hora,tipo){
-  if(await _paqueteBloqueaReserva(reservaId, nombre)) return;
-  const row = document.getElementById(`prow-${reservaId}`);
-  const btns = row?.querySelectorAll('button');
-  btns?.forEach(b=>{ b.disabled=true; });
-  const {error} = await window.supabaseClient.from('reservas').update({estado:'checkin'}).eq('id',reservaId);
-  if(error){
-    toast(`Error: ${error.message}`,'✕');
-    btns?.forEach(b=>{ b.disabled=false; });
-    return;
+  const ctx=window._dc,db=window.supabaseClient;
+  const vigente=()=>ctx && ctx===window._dc && ctx.gym===MOVE_GYM_ID && ctx.user===currentUser &&
+    ctx.token===currentUser?.jwt && ctx.fecha===_asistFechaSel() && !roleBlocksView('asistencia');
+  if(!vigente())return;
+  // Bloquear antes de consultar: dos clics rápidos no disparan dos operaciones.
+  ctx.llegadasPendientes??=new Set();
+  if(ctx.llegadasPendientes.has(reservaId))return;
+  ctx.llegadasPendientes.add(reservaId);
+  const row=document.getElementById(`prow-${reservaId}`),btns=row?.querySelectorAll('button');
+  btns?.forEach(b=>{b.disabled=true;});
+  try{
+    const {data:r,error:lecturaError}=await db.from('reservas')
+      .select('id,cliente_id,fecha,estado,origen_mostrador').eq('id',reservaId).eq('gym_id',ctx.gym).eq('fecha',ctx.fecha).maybeSingle();
+    if(!vigente())return;
+    if(lecturaError || !r){toast('No se pudo confirmar la reserva. Actualiza la lista.');return;}
+    if(r.estado!=='reservado'){toast('La reserva ya cambió. Actualiza la lista.');return;}
+    if((!r.origen_mostrador || r.origen_mostrador==='mostrador') && await _paqueteBloquea(r.cliente_id,nombre,r.fecha))return;
+    if(!vigente())return;
+    const {data:actualizada,error}=await db.from('reservas').update({estado:'checkin'})
+      .eq('id',reservaId).eq('gym_id',ctx.gym).eq('fecha',ctx.fecha).eq('estado','reservado').select('id').maybeSingle();
+    if(!vigente())return;
+    if(error || !actualizada){toast('No se confirmó la llegada. Actualiza la lista antes de reintentar.');return;}
+    toast(nombre+' — llegada registrada');navigator.vibrate?.([50,30,50]);
+    await loadDetalleClase(horarioId,hora,tipo,ctx.cupo||0);
+  }catch{
+    if(vigente())toast('No se confirmó la llegada. Actualiza la lista antes de reintentar.');
+  }finally{
+    ctx.llegadasPendientes.delete(reservaId);
+    if(vigente())btns?.forEach(b=>{b.disabled=false;});
   }
-  toast(`${nombre} ✓ asistió`,'✓');
-  navigator.vibrate?.([50,30,50]);
-  await loadDetalleClase(horarioId,hora,tipo,_detalleCtx?.cupo||0);
 }
 
 async function marcarAusenteReserva(reservaId,nombre,horarioId,hora,tipo){
