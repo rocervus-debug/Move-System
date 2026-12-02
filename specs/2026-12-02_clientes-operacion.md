@@ -22,3 +22,7 @@ La bandeja de vinculación pertenece a administradores. El seguimiento inicial a
 
 ## Riesgos
 Una asignación errónea puede transferir saldo o historial. Mitigar con comprobación de sede, evidencia de identidad, confirmación y auditoría. Cambiar sólo la ficha dejaría otros flujos agrupando por nombre; verificar todas las rutas consumidoras y productoras antes de retirar compatibilidad.
+
+## Decisión de eliminación aprobada por Roy
+
+Mantener eliminación definitiva con confirmación. La eliminación se realiza por ID y sede en una transacción, con resumen previo de los registros afectados. Los homónimos y movimientos de identidad ambigua requieren revisión antes de atribuir sus registros. Un reintento recupera el resultado y un cambio del alcance tras la confirmación exige revisar nuevamente. Verificar dependencias y cobros recurrentes para impedir estados parciales.

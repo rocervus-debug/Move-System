@@ -82,6 +82,13 @@ Deno.serve(async (req: Request) => {
   const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
+  // Un reintento histórico no debe reconstruir una ficha eliminada explícitamente.
+  async function pagoEliminado(gymId: number, sessionId: string): Promise<boolean> {
+    const {data,error} = await db.rpc('core_pago_eliminado',{p_gym:gymId,p_session:sessionId});
+    if(error) throw new Error('No se pudo verificar el historial de eliminaciones.');
+    return data === true;
+  }
+
   async function sendEmail(to: string, template: string, data: Record<string,string>) {
     try { await fetch(`${SUPABASE_URL}/functions/v1/velum-email`, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${SERVICE_KEY}`}, body: JSON.stringify({ to, template, data }) }); } catch(_) {}
   }
@@ -114,6 +121,7 @@ Deno.serve(async (req: Request) => {
 
   async function recordMemberPago(opts: { gymId:number, clienteId:number, clienteNombre:string, phone:string|null, pkgName:string, packageId:number|null, durationDays:number, clasesTotales:number|null, montoMxn:number, feePct:number, feeMxn?:number, charge?:any, subId:string, invoiceId:string }) {
     const { gymId, clienteId, clienteNombre, phone, pkgName, packageId, durationDays, clasesTotales, montoMxn, feePct, feeMxn, charge, subId, invoiceId } = opts;
+    if (invoiceId && await pagoEliminado(gymId,invoiceId)) return;
     if (invoiceId) {
       const { data: dup } = await db.from('pagos').select('id').eq('gym_id', gymId).eq('stripe_session_id', invoiceId).maybeSingle();
       if (dup) return;
@@ -199,6 +207,7 @@ Deno.serve(async (req: Request) => {
       case 'checkout.session.completed': {
         const session = event.data.object;
         const md = session.metadata || {};
+        if (Number(md.gym_id) && await pagoEliminado(Number(md.gym_id),session.id)) break;
 
         if (session.mode === 'subscription' && md.velum_signup === 'true') {
           const email = (md.email || session.customer_email || '').toLowerCase().trim();
@@ -333,7 +342,8 @@ Deno.serve(async (req: Request) => {
           // PRIMER cobro: capturar el fee REAL de Stripe (la factura → su charge → balance_transaction).
           // Sin esto, el primer pago quedaba con net = bruto (los cobros de renovación sí lo capturaban).
           let firstCharge = null;
-          if (invoiceId) {
+          if (invoiceId && await pagoEliminado(gymId,invoiceId)) return;
+    if (invoiceId) {
             try {
               const firstInv = await stripeGet(`/invoices/${invoiceId}`, evAcct);
               firstCharge = await getSettledCharge(firstInv?.charge, evAcct);
@@ -525,6 +535,7 @@ Deno.serve(async (req: Request) => {
         if (!subId) break;
         const { data: ms } = await db.from('member_subscriptions').select('*').eq('stripe_subscription_id', subId).maybeSingle();
         if (ms) {
+          if (await pagoEliminado(ms.gym_id,inv.id)) break;
           const periodEnd = inv.lines?.data?.[0]?.period?.end || inv.period_end;
           // El pago liquida la factura. La baja programada la sincroniza customer.subscription.updated.
           await db.from('member_subscriptions').update({ status: 'active', last_invoice_status: 'paid', current_period_end: periodEnd ? new Date(periodEnd*1000).toISOString() : ms.current_period_end, updated_at: new Date().toISOString() }).eq('id', ms.id);

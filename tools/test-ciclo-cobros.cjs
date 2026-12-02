@@ -36,6 +36,8 @@ const tablas = {
 };
 const mails = [];
 let fallarSiguienteResultado = false;
+const eliminados = new Set();
+let falloEliminaciones = false;
 function from(table) {
   const source = tablas[table];
   if (!source) throw Error("Tabla inesperada: " + table);
@@ -164,6 +166,7 @@ vm.runInNewContext(stripTypeScriptTypes(code), {
     },
   },
   createClient: () => ({ from, rpc(name,args) {
+    if(name==='core_pago_eliminado') return Promise.resolve({data:eliminados.has(args.p_gym+':'+args.p_session),error:falloEliminaciones?{message:'offline'}:null});
     if(name==='core_socio_unico') {
       const matches=(tablas.clientes||[]).filter(c=>c.gym_id===args.p_gym && c.nombre===args.p_nombre);
       return Promise.resolve({data:matches.length===1?matches[0].id:null,error:null});
@@ -455,4 +458,24 @@ test('Una renovación antigua sin ID recupera su socio por correo y registra un 
     assert.equal(tablas.member_subscriptions[0].cliente_id,91);
     assert.equal(tablas.pagos.length,1);assert.equal(tablas.pagos[0].cliente_id,91);
   }finally{Object.assign(tablas,previous)}
+});
+
+for (const mode of ['manual','storefront','subscription']) test('Reentrega de checkout eliminado no reconstruye '+mode,async()=>{
+ const session={id:'cs_deleted_'+mode,mode:mode==='subscription'?'subscription':'payment',metadata:{gym_id:'1',package_id:'7',...(mode==='manual'?{source:'manual_link'}:{}),...(mode==='subscription'?{velum_member_sub:'true'}:{})}};
+ eliminados.add('1:'+session.id);const before=JSON.stringify(tablas), mailsBefore=mails.length;
+ await evento('checkout.session.completed',session);await evento('checkout.session.completed',session);
+ assert.equal(JSON.stringify(tablas),before);assert.equal(mails.length,mailsBefore);
+});
+test('Factura eliminada no reactiva suscripción ni reconstruye socio',async()=>{
+ const previous={...tablas};try{
+ tablas.member_subscriptions=[{...sub,cliente_id:null,status:'canceled'}];tablas.clientes=[];tablas.pagos=[];
+ eliminados.add('1:in_deleted');const before=JSON.stringify(tablas);
+ await evento('invoice.payment_succeeded',{...invoice,id:'in_deleted'});
+ await evento('invoice.payment_succeeded',{...invoice,id:'in_deleted'});
+ assert.equal(JSON.stringify(tablas),before);
+ }finally{Object.assign(tablas,previous)}
+});
+test('Falla de lectura de eliminaciones pide reintento sin mutar datos',async()=>{
+ falloEliminaciones=true;const before=JSON.stringify(tablas);
+ try{await evento('checkout.session.completed',{id:'cs_retry',metadata:{gym_id:'1'}},500);assert.equal(JSON.stringify(tablas),before)}finally{falloEliminaciones=false}
 });
