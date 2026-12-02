@@ -33,16 +33,19 @@ window.CoreClientes=(()=>{
     return homonimo && compras.some(p=>p.cliente_id==null && p.notas!=='__sin_pago__' && normalizar(p.cliente)===normalizar(cliente.nombre));
   }
   // Instantánea común para Inicio y Clientes; un dato incompleto nunca equivale a cero.
-  async function consultar(ctx,lecturaVigente=()=>true){
+  async function consultar(ctx,lecturaVigente=()=>true,clienteIds=null){
     const vigente=()=>pagoGymVigente(ctx) && lecturaVigente();
     const fecha=_hoyMX();
     const listo=c=>c?.gym===MOVE_GYM_ID && c.user===currentUser && c.token===currentUser?.jwt;
     if(!vigente() || !listo(contextoClientesInicio) || !listo(contextoPagosInicio))throw Error('Directorio por confirmar');
     const sede=f=>f.gym_id==null || String(f.gym_id)===String(ctx.vista);
     const personas=clientesDB.filter(sede),compras=pagos.filter(sede),estados={};
+    // Consultar una ficha no exige cargar saldos de todo el gimnasio; la identidad
+    // histórica sí se contrasta contra el directorio completo para detectar homónimos.
+    const elegidos=clienteIds==null?personas:personas.filter(c=>clienteIds.some(id=>String(id)===String(c.id)));
     let parcial=false;
-    for(let pos=0;pos<personas.length;pos+=100){
-      const ids=personas.slice(pos,pos+100).map(c=>c.id);
+    for(let pos=0;pos<elegidos.length;pos+=100){
+      const ids=elegidos.slice(pos,pos+100).map(c=>c.id);
       try{
         const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:fecha});
         if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
@@ -51,7 +54,7 @@ window.CoreClientes=(()=>{
       }catch(error){if(!vigente() || fecha!==_hoyMX())throw error;parcial=true;}
     }
     if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
-    const filas=personas.map(c=>{
+    const filas=elegidos.map(c=>{
       const hist=historialCliente(c,personas,compras),homonimo=identidadPendiente(c,personas,compras);
       return {...c,...estado(c,homonimo?null:estados[c.id],hist,fecha),historial:hist,homonimo};
     });

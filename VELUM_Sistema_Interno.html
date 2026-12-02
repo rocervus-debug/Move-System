@@ -3564,6 +3564,8 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <link rel="stylesheet" href="/design-system/core-reagenda.css">
 <script defer src="/core-busqueda.js"></script>
 <script defer src="/core-clientes.js"></script>
+<script defer src="/core-pago-contexto.js"></script>
+<link rel="stylesheet" href="/design-system/core-pago-contexto.css">
 <script defer src="/core-recepcion.js"></script>
 <link rel="stylesheet" href="/design-system/core-recepcion.css">
 <script defer src="/core-reportes.js"></script>
@@ -7203,7 +7205,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       <div class="field" style="position:relative;margin-bottom:16px;">
         <label>Cliente *</label>
         <input id="p-cliente" type="text" placeholder="Buscar por nombre..." autocomplete="off"
-          oninput="_pcAutoInput(this);_updatePagoSummary()" onfocus="_pcAutoInput(this)" onblur="_pcAutoBlur()"
+          oninput="_pcAutoInput(this);_updatePagoSummary()" onfocus="_pcAutoInput(this,true)" onblur="_pcAutoBlur()"
           style="padding-left:36px;"/>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
           style="position:absolute;left:11px;top:34px;pointer-events:none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -7226,6 +7228,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
           <span style="font-size:var(--fs-sm);color:var(--text3);display:block;margin-top:5px;">Con esto le creamos su cuenta para que entre a la app. (No hace falta en un pase de día.)</span>
         </div>
       </div>
+      <section id="p-contexto-actual" class="pago-contexto" aria-label="Cobertura actual" aria-live="polite"></section>
       </div><!-- /pwiz-step-1 -->
 
       <!-- ══ PASO 2 — ¿Qué paquete? ══ -->
@@ -7348,7 +7351,10 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       <div class="pwiz-step" id="pwiz-step-4">
       <div class="pwiz-q">Confirma el pago</div>
       <div class="pwiz-hint">Revisa que todo esté en orden. Puedes regresar a corregir lo que sea.</div>
+      <p class="pago-contexto">Registra este pago sólo si ya recibiste el dinero. No se enviará un cobro a la tarjeta.</p>
+      <section id="p-contexto-confirm" class="pago-contexto" aria-label="Antes de este pago" aria-live="polite"></section>
       <div id="pwiz-confirm" style="margin-bottom:14px;"></div>
+      <section id="p-contexto-nuevo" class="pago-contexto pago-contexto-nuevo" aria-label="Lo que recibirá" aria-live="polite"></section>
 
       <!-- ─ Resumen de transacción ─ -->
       <div id="p-resumen-card" style="padding:14px 16px;background:color-mix(in srgb, var(--accent) 6%, transparent);border:1px solid color-mix(in srgb, var(--accent) 15%, transparent);border-radius:12px;display:flex;align-items:center;gap:12px;">
@@ -12592,8 +12598,8 @@ function closeModal(id){
 // ══════════════════════════════════════════════════════════════════
 let _pcBlurTimer = null;
 
-function _pcAutoInput(inp){
-  delete inp.dataset.clienteId;
+function _pcAutoInput(inp,preservar=false){
+  if(!preservar)delete inp.dataset.clienteId;
   const dd=document.getElementById('p-cliente-dropdown');
   if(!dd)return;
   const ctx=contextoPagoGym(), normaliza=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -12622,6 +12628,7 @@ function _pcSelect(nombre,e,clienteId){
   if(typeof _pcNuevoHint==='function')_pcNuevoHint('');
   if(_pcBlurTimer){clearTimeout(_pcBlurTimer);_pcBlurTimer=null;}
   _updatePagoSummary();
+  window.CorePagoContexto?.actualizar();
 }
 
 function _pcAutoBlur(){
@@ -22903,6 +22910,7 @@ function _pagoWizGoto(n){
   if(save) save.style.display = n === 4 ? 'inline-flex' : 'none';
   if(n === 1) setTimeout(()=>document.getElementById('p-cliente')?.focus(), 80);
   if(n === 4){ _renderPagoConfirm(); _updatePagoSummary(); }
+  window.CorePagoContexto?.actualizar();
 }
 
 function _pagoWizNext(){
@@ -23022,7 +23030,7 @@ function _renderPagoConfirm(){
       : `<strong>$${applied.toLocaleString('es-MX')}</strong>`],
     ['Método', escapeHtml(metodo)],
     ['Fecha de pago', fmt(fecha)],
-    ['Vence', vence ? fmt(vence) : 'Sin vencimiento'],
+    ['Vencimiento que se guardará', fmt(vence || CorePagoContexto.fechaVencimiento(fecha,pk?.duration_days))],
   ];
   if(pk && pk.num_classes > 0) rows.push(['Clases', `${pk.num_classes} incluidas`]);
   if(notas) rows.push(['Notas', escapeHtml(notas)]);
@@ -23107,6 +23115,7 @@ function onPackageSelectInModal(){
     if(clasesRow) clasesRow.style.display='none';
     toggleDiscountBlock();
     _updatePagoSummary();
+  window.CorePagoContexto?.actualizar();
     return;
   }
 
@@ -23127,9 +23136,7 @@ function onPackageSelectInModal(){
   // Auto-calc fecha de vencimiento (fecha pago + duration_days)
   const fechaPago = document.getElementById('p-fecha').value;
   if(fechaPago && venceInput){
-    const d = new Date(fechaPago);
-    d.setDate(d.getDate() + (p.duration_days || 30));
-    venceInput.value = d.toISOString().slice(0,10);
+    venceInput.value = CorePagoContexto.fechaVencimiento(fechaPago,p.duration_days);
   }
   // Mostrar clases row si aplica
   if(clasesRow && clasesTotales){
@@ -23143,6 +23150,7 @@ function onPackageSelectInModal(){
   }
   toggleDiscountBlock();
   _updatePagoSummary();
+  window.CorePagoContexto?.actualizar();
 }
 
 function onAppliedPriceChange(){
@@ -23190,13 +23198,24 @@ function selectDiscReason(btn){
 // SAVE PAGO V2 (con package_id, list_price, applied_price, discount_type)
 // ══════════════════════════════════════════════════════════════════
 async function savePago(){
+  const entrada=document.getElementById('p-cliente');
+  if(entrada.dataset.guardando==='1')return;
+  entrada.dataset.guardando='1';
+  entrada.dataset.operacionId ||= crypto.randomUUID();
+  const contextoGuardado=contextoPagoGym(),operacionGuardada=entrada.dataset.operacionId;
+  let controlesBloqueados=[];
+  try{
   _clearPagoErrors();
   const contexto=contextoPagoGym();
   const pagoInput=document.getElementById('p-cliente');
   pagoInput.dataset.operacionId ||= crypto.randomUUID();
   pagoInput.dataset.altaId ||= crypto.randomUUID();
   const operacion=pagoInput.dataset.operacionId;
-  const vigente=()=>pagoGymVigente(contexto) && pagoInput.dataset.operacionId===operacion;
+  const huella=()=>JSON.stringify(['p-cliente','p-package','p-list-price','p-monto','p-fecha','p-discount-type','p-vence','p-metodo','p-notas','p-clases-usadas-init','p-cliente-email'].map(id=>document.getElementById(id)?.value||''));
+  const formulario=huella();
+  let identidadElegida=pagoInput.dataset.clienteId;
+  const paqueteElegido=_selectedPackage;
+  const vigente=()=>pagoGymVigente(contexto) && pagoInput.dataset.operacionId===operacion && formulario===huella() && identidadElegida===pagoInput.dataset.clienteId && paqueteElegido===_selectedPackage;
   const cliente   = document.getElementById('p-cliente').value.trim();
   const packageId = parseInt(document.getElementById('p-package').value || '0');
   const listPrice = parseInt(document.getElementById('p-list-price').value || '0');
@@ -23276,6 +23295,10 @@ async function savePago(){
     return;
   }
 
+  // Evitar que el formulario cambie mientras el servidor confirma este intento.
+  controlesBloqueados=Array.from(document.querySelectorAll?.('#modal-pago input,#modal-pago select,#modal-pago textarea,#modal-pago button')||[]).map(el=>[el,el.disabled]);
+  controlesBloqueados.forEach(([el])=>{el.disabled=true;el.dataset.pagoGuardado=operacionGuardada;});
+
   // Clases
   const hasClases = _selectedPackage && _selectedPackage.num_classes && _selectedPackage.num_classes > 0;
   const clases_totales = hasClases ? _selectedPackage.num_classes : null;
@@ -23305,6 +23328,7 @@ async function savePago(){
     if(!creado?.id){setBtnLoading(btn,false);toast('Revisa la ficha existente antes de registrar el pago.');return;}
     clienteId=creado.id;
     document.getElementById('p-cliente').dataset.clienteId=clienteId;
+    identidadElegida=pagoInput.dataset.clienteId;
   }
 
   // Vencimiento: la columna es NOT NULL. Si el campo quedó vacío (p.ej. se eligió el
@@ -23312,8 +23336,8 @@ async function savePago(){
   // desde fecha de pago + vigencia del paquete (fallback 30 días) para nunca mandar null.
   let vence = document.getElementById('p-vence').value;
   if(!vence){
-    const _vb = new Date((fecha || _hoyMX()) + 'T12:00:00');
-    _vb.setDate(_vb.getDate() + ((_selectedPackage && _selectedPackage.duration_days) || 30));
+    const _vb = new Date((fecha || _hoyMX()) + 'T12:00:00Z');
+    _vb.setUTCDate(_vb.getUTCDate() + ((_selectedPackage && _selectedPackage.duration_days) || 30));
     vence = _vb.toISOString().slice(0,10);
   }
 
@@ -23347,7 +23371,16 @@ async function savePago(){
     if(!consultaError && igual)error=null;
     else error={message:'Este intento ya tiene un pago registrado. Revisa Pagos antes de iniciar otro cobro.'};
   }
-  if(!vigente()){setBtnLoading(btn,false);return;}
+  if(!vigente()){
+    setBtnLoading(btn,false);
+    if(pagoGymVigente(contexto)){
+      if(!error){
+        toast('Pago de $'+applied.toLocaleString('es-MX')+' registrado para '+cliente+'. El formulario cambió; revisa Pagos antes de registrar otro.');
+        await Promise.all([loadPagosFromSupabase(),loadClientesFromSupabase()]);
+      }else toast('No se confirmó el registro del intento anterior. Revisa Pagos antes de iniciar otro.');
+    }
+    return;
+  }
   setBtnLoading(btn, false);
   if(error){
     console.error('Error guardando pago v2:', error); if(_handleSessionError(error))return;
@@ -23388,6 +23421,17 @@ async function savePago(){
   renderPagos();
   renderMembresiasAlert();
   renderClientes();
+  }catch{
+    if(pagoGymVigente(contextoGuardado) && entrada.dataset.operacionId===operacionGuardada)
+      toast('No se pudo confirmar el registro. Reintenta sin cambiar los datos para recuperar el mismo pago.');
+  }finally{
+    delete entrada.dataset.guardando;
+    controlesBloqueados.forEach(([el,disabled])=>{if(el.dataset.pagoGuardado===operacionGuardada){delete el.dataset.pagoGuardado;if(el.isConnected!==false)el.disabled=disabled;}});
+    if(pagoGymVigente(contextoGuardado) && entrada.dataset.operacionId===operacionGuardada){
+      setBtnLoading(document.getElementById('p-save-btn'),false);
+
+    }
+  }
 }
 
 async function saveClienteSinPago(){

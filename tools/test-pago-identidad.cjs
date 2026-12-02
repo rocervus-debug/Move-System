@@ -25,3 +25,31 @@ test('Un UUID repetido sólo confirma el mismo pago',async()=>{
 test('Un nombre cambiado descarta el ID anterior y exige elegir socio',async()=>{
  const e=entorno();e.elements.get('p-cliente').value='Otra persona';await e.env.savePago();assert.equal(e.writes.length,0);assert(e.messages.some(m=>m.includes('Elige al socio')));
 });
+test('Dos clics durante el guardado envían un solo pago',async()=>{
+ const t=entorno();let liberar;const db=t.env.contextoPagoGym().db;
+ db.from=()=>({insert:rows=>{t.writes.push(rows[0]);return new Promise(r=>liberar=r);}});
+ const primero=t.env.savePago();await t.env.savePago();assert.equal(t.writes.length,1);
+ liberar({error:null});await primero;assert.equal(t.closed(),true);assert.equal(t.elements.get('p-cliente').dataset.guardando,undefined);
+});
+test('Cambio de paquete durante alta impide registrar un pago con datos mezclados',async()=>{
+ const t=entorno();let liberar;t.env.clientesDB=[];t.env._clienteEsNuevo=()=>true;t.env._pcNuevoHint=()=>{};
+ t.elements.set('p-cliente-email',{value:'ana@example.test',dataset:{},style:{}});
+ t.env.contextoPagoGym().db.rpc=()=>new Promise(r=>liberar=r);
+ const intento=t.env.savePago();t.env._selectedPackage={name:'Otro paquete',num_classes:12};
+ liberar({data:{id:70},error:null});await intento;assert.equal(t.writes.length,0);assert.equal(t.closed(),false);
+});
+test('Error de red conserva la operación y permite recuperar el resultado al reintentar',async()=>{
+ const t=entorno();t.env.contextoPagoGym().db.from=()=>({insert:async()=>{throw Error('offline')}});
+ await t.env.savePago();assert.equal(t.elements.get('p-cliente').dataset.operacionId,'op-qa');assert.equal(t.elements.get('p-cliente').dataset.guardando,undefined);assert.equal(t.closed(),false);assert.match(t.messages.at(-1),/Reintenta sin cambiar/);
+});
+test('Formulario se bloquea durante INSERT y conserva controles que ya estaban deshabilitados',async()=>{
+ const t=entorno();let liberar;const nota=t.elements.get('p-notas'),descuento=t.elements.get('p-discount-type');nota.disabled=false;descuento.disabled=true;
+ t.env.document.querySelectorAll=()=>[nota,descuento];t.env.contextoPagoGym().db.from=()=>({insert:()=>new Promise(r=>liberar=r)});
+ const p=t.env.savePago();assert.equal(nota.disabled,true);assert.equal(descuento.disabled,true);liberar({error:{message:'rechazo'}});await p;
+ assert.equal(nota.disabled,false);assert.equal(descuento.disabled,true);
+});
+test('Un cambio programático después de INSERT confirma el pago original sin cerrar el formulario nuevo',async()=>{
+ const t=entorno();let liberar;t.env.contextoPagoGym().db.from=()=>({insert:rows=>{t.writes.push(rows[0]);return new Promise(r=>liberar=r);}});
+ const p=t.env.savePago();t.elements.get('p-notas').value='Nota nueva';liberar({error:null});await p;
+ assert.equal(t.writes.length,1);assert.equal(t.writes[0].notas,'');assert.equal(t.closed(),false);assert.match(t.messages.at(-1),/registrado para Ana QA/);
+});

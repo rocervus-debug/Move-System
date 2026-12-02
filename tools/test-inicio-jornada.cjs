@@ -1,4 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+test('Consulta de una ficha solicita un solo ID y conserva revisión de homónimos',async()=>{
+ const c=fixture(),calls=[];
+ c.pagos.push({cliente:'Peña',plan:'Mes',vence:'2027-01-07',gym_id:33});
+ const r=await c.CoreClientes.consultar({vista:33,db:{rpc:async(n,args)=>{calls.push(Array.from(args.p_cliente_ids));return {data:[{cliente_id:1,membresia:true},{cliente_id:2,membresia:true}]};}}},()=>true,[1,3]);
+ assert.deepEqual(calls,[[1]]);assert.equal(r.filas.length,1);assert.equal(r.filas[0].estado,'por-confirmar');
+});
 function fixture(){
  const user={jwt:'a'},ctx={window:{},currentUser:user,MOVE_GYM_ID:33,esPaseDia:()=>false,_hoyMX:()=> '2026-12-31',fmtDate:x=>x,pagoGymVigente:()=>true,contextoClientesInicio:{gym:33,user,token:'a'},contextoPagosInicio:{gym:33,user,token:'a'},clientesDB:[{id:1,nombre:'Peña',gym_id:33},{id:2,nombre:'Pena',gym_id:33},{id:3,nombre:'Otro',gym_id:44}],pagos:[{cliente_id:1,plan:'Mes',vence:'2027-01-07',gym_id:33},{cliente_id:2,plan:'Mes',vence:'2027-01-08',gym_id:33}]};
  vm.createContext(ctx);for(const f of ['core-clientes.js','core-seguimiento.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);ctx.CoreClientes=ctx.window.CoreClientes;
