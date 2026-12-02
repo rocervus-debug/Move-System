@@ -65,6 +65,13 @@
 
 ## En verificación · 2 diciembre 2026
 
-- CORE recepción. Último crédito, reagendado y cierre de turno implementados en la rama feature/core-cierre-reagenda. Crédito aprobado en PostgreSQL local concurrente y staging con rollback. Reagenda y cierre aprobados en staging con fixtures y rollback. Endpoint QR de staging coincide con fuente y pasó smoke HTTP. Publicación autorizada por Roy el 2 de diciembre. Tres migraciones aplicadas a producción y move-checkin v32 activo. Panel en publicación.
+- CORE recepción. Último crédito, reagendado y cierre de turno implementados en la rama feature/core-cierre-reagenda. Crédito aprobado en PostgreSQL local concurrente y staging con rollback. Reagenda y cierre aprobados en staging con fixtures y rollback. Endpoint QR de staging coincide con fuente y pasó smoke HTTP. Publicación autorizada por Roy el 2 de diciembre. Tres migraciones aplicadas a producción y move-checkin v32 activo. Panel publicado y archivos verificados en myvelum.app mediante PR #29.
 - Auditoría. 14 pruebas locales aprobadas y recorrido de 37 vistas a 320, 390 y 1440 px sin errores JavaScript. Corregidos homónimos en búsqueda, recibos de clases, acceso al coach y teclado en CRM. Evidencia en .context/qa-cierre-reagenda del workspace padre.
 - Siguiente especificación. CRM En riesgo comparte filtro con Clientes activos. Definir criterios reales de seguimiento. Revisar informes por nombre y admisión QR de reservas externas validadas.
+
+## Clientes unificados · 2 diciembre 2026
+
+- Implementación aprobada por Roy después de preview y SPEC. Clientes reúne directorio y Prospectos; conserva historial comercial, rutas antiguas, acciones de ficha y estados por identidad. Por vencer usa siete días. Homónimos con historial ambiguo muestran revisión de identidad y bloquean formularios heredados por nombre.
+- Verificación local con 104 pruebas, sintaxis JS/inline, navegador móvil/escritorio, directorio de 125 personas, búsqueda/paginación y descarte de respuestas al cambiar sede. Evidencia del workspace padre en .context/clientes-unificados.
+- Publicación autorizada por Roy. Entrega en PR #30, con verificación de archivos públicos después de integrar. No requiere migraciones ni cambios de datos.
+- Aprendizaje. estado_paquetes_lista informa vence del paquete, no de la membresía, y aún vincula parte del historial por nombre. El estado de homónimos exige resolver identidad; reintentar consultas no corrige ese caso.

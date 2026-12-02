@@ -3563,6 +3563,8 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <script defer src="/core-reagenda.js"></script>
 <link rel="stylesheet" href="/design-system/core-reagenda.css">
 <script defer src="/core-busqueda.js"></script>
+<script defer src="/core-clientes.js"></script>
+<link rel="stylesheet" href="/design-system/core-clientes.css">
 <script defer src="/core-vencimientos.js"></script>
 <link rel="stylesheet" href="/design-system/core-vencimientos.css">
 <script defer src="/core-cobros.js"></script>
@@ -3703,7 +3705,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
 <!-- ═══════════════════════════════════════
      SIDEBAR
 ═══════════════════════════════════════ -->
-<div id="app-wrapper" style="display:none;width:100%;height:100vh;flex-direction:row;">
+<div id="app-wrapper" style="display:none;flex-direction:row;">
 <aside class="sidebar">
   <div class="logo">
     <div class="logo-velum">
@@ -4400,7 +4402,7 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
     <div class="view" id="v-clientes">
       <!-- Buscador -->
       <div class="sh" style="flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <div class="sh-title">Directorio de Clientes</div>
+        <div class="sh-title">Clientes</div>
         <div style="position:relative;flex:1;min-width:180px;max-width:320px;">
           <svg viewBox="0 0 24 24" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--text3);fill:none;stroke-width:2;pointer-events:none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input id="clientes-search" type="text" aria-label="Buscar por nombre, teléfono o número de cliente" placeholder="Nombre, teléfono o número de cliente" oninput="_cliSearchDeb()"
@@ -4463,51 +4465,8 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       </div>
 
       <!-- Filtros del directorio -->
-      <div class="op-filterbar">
-        <button type="button" class="cli-tab-estado" data-estado="todos" onclick="setCliFiltroRapido('todos',this)">Todos</button>
-        <button type="button" class="cli-tab-estado" data-estado="atender" onclick="setCliFiltroRapido('atender',this)">Por atender</button>
-        <details class="op-tools"><summary>Más filtros</summary>
-      <!-- Filtro por TIPO (paquete vs pase) -->
-      <div class="cli-filter-block cli-filter-wrap" style="margin-bottom:8px;">
-        <div class="cli-filter-label" style="font-size:var(--fs-xs);font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;">Tipo de cliente</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="tabs-cli-tipo">
-          <button class="cli-tab-tipo active" data-tipo="todos"    onclick="setCliTipo('todos',this)">Todos</button>
-          <button class="cli-tab-tipo"         data-tipo="paquete" onclick="setCliTipo('paquete',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M6.5 6.5h11v11h-11z"/><path d="M3 10v4M21 10v4M6.5 12H3M21 12h-3.5"/></svg> Membresías</button>
-          <button class="cli-tab-tipo"         data-tipo="pase"    onclick="setCliTipo('pase',this)">Pase de Día</button>
-        </div>
-      </div>
-
-      <!-- Filtro por ESTADO -->
-      <div class="cli-filter-block cli-filter-wrap" style="margin-bottom:16px;">
-        <div class="cli-filter-label" style="font-size:var(--fs-xs);font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;">Estado de membresía</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="tabs-cli-estado">
-          <button class="cli-tab-estado active" data-estado="todos"       onclick="setCliEstado('todos',this)">Cualquier estado</button>
-          <button class="cli-tab-estado"         data-estado="activo"     onclick="setCliEstado('activo',this)">✓ Activos</button>
-          <button class="cli-tab-estado"         data-estado="por-vencer" onclick="setCliEstado('por-vencer',this)"> Por vencer</button>
-          <button class="cli-tab-estado"         data-estado="vencido"    onclick="setCliEstado('vencido',this)">Vencidos</button>
-          <button class="cli-tab-estado"         data-estado="sin-fecha"  onclick="setCliEstado('sin-fecha',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Sin fecha</button>
-        </div>
-      </div>
-        </details>
-      </div>
-      <script>
-        // Restaurar filtros desde sessionStorage al cargar la vista
-        (function initCliTabs(){
-          const savedTipo   = sessionStorage.getItem('velum_cliTipo');
-          const savedEstado = sessionStorage.getItem('velum_cliEstado');
-          if(savedTipo && savedTipo !== 'todos'){
-            document.querySelectorAll('.cli-tab-tipo').forEach(b=>{
-              b.classList.toggle('active', b.dataset.tipo === savedTipo);
-            });
-          }
-          if(savedEstado && savedEstado !== 'todos'){
-            document.querySelectorAll('.cli-tab-estado').forEach(b=>{
-              b.classList.toggle('active', b.dataset.estado === savedEstado);
-            });
-          }
-        })();
-      </script>
-
+      <div id="clientes-filtros" class="clientes-filtros" aria-label="Filtrar personas"></div>
+      <div id="clientes-estado" role="status"></div>
       <!-- Lista -->
       <div id="clientes-list" style="display:flex;flex-direction:column;gap:8px;">
         <div class="empty-state" id="clientes-zero-state">
@@ -4520,12 +4479,10 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
           </div>
         </div>
       </div>
-    </div>
-
     <!-- ══ CRM ══ -->
-    <div class="view" id="v-crm">
+    <section id="clientes-prospectos" hidden>
       <div class="sh">
-        <div class="sh-title">CRM & Prospectos</div>
+        <div class="sh-title">Prospectos</div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-outline btn-sm" onclick="exportLeadsCSV()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exportar CSV</button>
           <button class="btn btn-primary" onclick="openModal('lead')">+ Nuevo Prospecto</button>
@@ -4533,13 +4490,13 @@ body:not(.light-mode) #dash-widgets-grid > *:not([data-widget-id="cumple"]){ dis
       </div>
       <div class="tabs">
         <button type="button" aria-pressed="true" class="tab active" id="tab-btn-prospectos" onclick="switchCRMTab('prospectos')">Prospectos <span id="cnt-prospectos" style="opacity:.6"></span></button>
-        <button type="button" aria-pressed="false" class="tab" id="tab-btn-activos" onclick="switchCRMTab('activos')">Clientes Activos <span id="cnt-activos" style="opacity:.6"></span></button>
-        <button type="button" aria-pressed="false" class="tab" id="tab-btn-riesgo" onclick="switchCRMTab('riesgo')">En Riesgo <span id="cnt-riesgo" style="opacity:.6"></span></button>
-        <button type="button" aria-pressed="false" class="tab" id="tab-btn-exclientes" onclick="switchCRMTab('exclientes')">Exclientes <span id="cnt-exclientes" style="opacity:.6"></span></button>
+        <button type="button" aria-pressed="false" class="tab" id="tab-btn-activos" onclick="switchCRMTab('activos')">Ganados <span id="cnt-activos" style="opacity:.6"></span></button>
+        <button type="button" aria-pressed="false" class="tab" id="tab-btn-exclientes" onclick="switchCRMTab('exclientes')">Cerrados <span id="cnt-exclientes" style="opacity:.6"></span></button>
       </div>
       <div class="card" id="crm-table-wrap">
         <div id="crm-content"></div>
       </div>
+    </section>
     </div>
 
     <!-- ══ RETENCIÓN & CHURN ══ -->
@@ -11032,10 +10989,15 @@ function saveState(){ /* data is managed in Supabase */ }
 // ═══════════════════════════════════════════════════════════════════
 async function loadLeadsFromSupabase(){
   if(!window.supabaseClient){ console.warn('Supabase no está listo todavía'); return; }
-  const { data, error } = await gf(window.supabaseClient.from('leads').select('*')).order('created_at', { ascending: false }).limit(5000);
-  if(error){ console.error('Error cargando leads:', error); if(_handleSessionError(error))return; return; }
+  const gym=MOVE_GYM_ID,user=currentUser,token=user?.jwt,lectura=++lecturasDirectorio.leads;
+  const vigente=()=>lectura===lecturasDirectorio.leads && gym===MOVE_GYM_ID && user===currentUser && token===currentUser?.jwt;
+  const {data,error}=await leerDirectorioCompleto(window.supabaseClient,'leads',gym,'created_at',false,vigente);
+  if(!vigente())return;
+  contextoLeadsInicio=error?null:{gym,user,token};
+  if(error){leads=[];console.error('Error cargando leads:',error);if(_handleSessionError(error))return;return;}
   leads = (data || []).map(l => ({
     id:           l.id,
+    gym_id:       l.gym_id,
     nombre:       l.name  || '',
     tel:          l.phone || '',
     email:        l.email || '',
@@ -11164,7 +11126,8 @@ async function loadCoachesFromSupabase(){
 }
 
 // Una vigencia antigua puede seguir dando acceso. Conserva el orden del directorio y el historial completos.
-const lecturasDirectorio={pagos:0,clientes:0};
+let contextoLeadsInicio=null;
+const lecturasDirectorio={pagos:0,clientes:0,leads:0};
 async function leerDirectorioCompleto(db,tabla,gym,columna,ascendente,vigente){
   if(!db || !gym) return {error:{message:'Falta la sesión del gimnasio.'}};
   try{
@@ -11213,7 +11176,7 @@ async function loadPagosFromSupabase(){
     return;
   }
   pagos = (data||[]).map(p=>({
-    id: p.id, cliente: p.cliente||'', monto: p.monto||0, fecha: p.fecha||'',
+    id: p.id, gym_id:p.gym_id, cliente_id:p.cliente_id??null, cliente: p.cliente||'', monto: p.monto||0, fecha: p.fecha||'',
     plan: p.plan||'', metodo: p.metodo||'', vence: p.vence||'—', notas: p.notas||'',
     stripe_sub_id:p.stripe_sub_id||null, congelado:p.congelado, congelado_desde:p.congelado_desde, dias_congelados:p.dias_congelados,
     source:      p.source||'',
@@ -12230,6 +12193,11 @@ function renderHelpList(query){
 }
 
 function go(id, el){
+  if(id==='crm'){
+    if(roleBlocksView('crm') || roleBlocksView('clientes')) return;
+    _cliEstado='prospectos';id='clientes';el=document.getElementById('nav-clientes');
+  }
+
   window.CoreTurno?.actualizarAccesos();
   if(!document.getElementById('v-'+id)) return;
   // Guard por rol: cierra la puerta aunque llamen go() desde la consola o desde
@@ -13764,10 +13732,14 @@ function openDetail(id){
   document.getElementById('dp-edit-btn').onclick    = ()=>{ openEditLead(id); };
   document.getElementById('dp-estado-btn').onclick  = ()=>{ openEditEstado(id); };
   document.getElementById('dp-del-btn').onclick     = ()=>{ deleteLead(id); };
-  const histEl = document.getElementById('dp-sub');
-  if(l.historial&&l.historial.length){
-    // Could add full history rendering here
+  let histEl=document.getElementById('dp-historial');
+  if(!histEl){histEl=document.createElement('div');histEl.id='dp-historial';document.getElementById('dp-notas').after(histEl);}
+  histEl.replaceChildren();
+  const titulo=document.createElement('h4');titulo.textContent='Seguimiento';histEl.append(titulo);
+  for(const h of (Array.isArray(l.historial)?l.historial:[])){
+    const fila=document.createElement('p');fila.textContent=[h.fecha,h.texto].filter(Boolean).join(' · ');histEl.append(fila);
   }
+  if(!Array.isArray(l.historial)||!l.historial.length){const vacio=document.createElement('p');vacio.textContent='Sin seguimiento registrado.';histEl.append(vacio);}
   document.getElementById('detailPanel').classList.add('open');
 }
 
@@ -13798,6 +13770,7 @@ async function updateLeadEstado(){
   if(error){ console.error('Error actualizando estado:',error); if(_handleSessionError(error))return; alert('No se pudo actualizar el estado.'+'\n\n'+(error.message||error.details||'')); return; }
   l.estado = estado;
   l.historial = newHistorial;
+  openDetail(id);
   closeModal('edit-estado');
   toast(`Estado actualizado: ${estado}`);
   renderCRM(currentCRMTab);
@@ -13813,8 +13786,9 @@ async function updateLeadEstado(){
 let currentCRMTab = 'prospectos';
 
 function switchCRMTab(tab){
+  if(tab==='riesgo')tab='prospectos';
   currentCRMTab = tab;
-  document.querySelectorAll('#v-crm button.tab').forEach(boton=>{
+  document.querySelectorAll('#clientes-prospectos button.tab').forEach(boton=>{
     const activo=boton.id==='tab-btn-'+tab;
     boton.classList.toggle('active',activo);
     boton.setAttribute('aria-pressed',String(activo));
@@ -13823,6 +13797,8 @@ function switchCRMTab(tab){
 }
 
 function renderCRM(tab){
+  if(roleBlocksView('crm')) return;
+  if(tab==='riesgo') tab='prospectos';
   currentCRMTab = tab;
   const activos_estados = ['Cerrado – Ganado'];
   const riesgo_dias = 7;
@@ -13831,25 +13807,26 @@ function renderCRM(tab){
   const filteredMap = {
     prospectos: leads.filter(l=>!activos_estados.includes(l.estado)&&l.estado!=='Cerrado – Perdido'),
     activos:    leads.filter(l=>l.estado==='Cerrado – Ganado'),
-    riesgo:     leads.filter(l=>l.estado==='Cerrado – Ganado'), // placeholder
     exclientes: leads.filter(l=>l.estado==='Cerrado – Perdido'),
   };
 
   // Update tab counts
   document.getElementById('cnt-prospectos').textContent= `(${filteredMap.prospectos.length})`;
   document.getElementById('cnt-activos').textContent   = `(${filteredMap.activos.length})`;
-  document.getElementById('cnt-riesgo').textContent    = `(${filteredMap.riesgo.length})`;
   document.getElementById('cnt-exclientes').textContent= `(${filteredMap.exclientes.length})`;
 
-  const data = filteredMap[tab]||[];
+  const busqueda=window.CoreClientes?.normalizar(document.getElementById('clientes-search').value)||'';
+  const data = (filteredMap[tab]||[]).filter(l=>
+    (l.gym_id==null || String(l.gym_id)===String(MOVE_GYM_ID)) &&
+    (!busqueda || window.CoreClientes.normalizar([l.nombre,l.tel,l.email].join(' ')).includes(busqueda)));
   const wrap = document.getElementById('crm-content');
 
   if(data.length===0){
     const msgs = {
       prospectos: ['Sin leads aún','Agrega tu primer prospecto. Cada lead entra al pipeline para hacerle seguimiento hasta convertirlo en cliente.'],
-      activos:    ['Sin clientes activos','Los prospectos marcados como "Cerrado – Ganado" aparecerán aquí.'],
+      activos:    ['Sin prospectos ganados','Los prospectos marcados como "Cerrado – Ganado" aparecerán aquí.'],
       riesgo:     ['Sin clientes en riesgo','¡Bien! Ningún cliente activo está en riesgo por ahora.'],
-      exclientes: ['Sin exclientes','Los leads marcados como "Cerrado – Perdido" aparecerán aquí.'],
+      exclientes: ['Sin prospectos cerrados','Los leads marcados como "Cerrado – Perdido" aparecerán aquí.'],
     };
     const m = msgs[tab]||['Sin datos',''];
     wrap.innerHTML = `<div class="empty-state"><div class="empty-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></div><div class="empty-title">${m[0]}</div><div class="empty-sub">${m[1]}</div>${tab==='prospectos'?`<button class="btn btn-primary" style="margin-top:16px;" onclick="openModal('lead')">+ Nuevo Prospecto</button>`:''}</div>`;
@@ -14763,6 +14740,7 @@ function setCliFiltroRapido(val,btn){
   setCliEstado(val,btn);
 }
 function setCliEstado(val, btn){
+  _cliPage=0;
   _cliEstado = val;
   sessionStorage.setItem('velum_cliEstado', val);
   document.querySelectorAll('.cli-tab-estado').forEach(b=>b.classList.remove('active'));
@@ -14833,346 +14811,7 @@ document.addEventListener('keydown', e => {
 });
 
 function renderClientes(){
-  const listEl = document.getElementById('clientes-list');
-  const kpisEl = document.getElementById('clientes-kpis');
-  const busq   = (document.getElementById('clientes-search')||{value:''}).value.toLowerCase().trim();
-  if(!listEl) return;
-
-  document.querySelectorAll('.op-filterbar button[data-estado]').forEach(b=>{
-    const on=b.dataset.estado===_cliEstado && (!b.parentElement.classList.contains('op-filterbar') || _cliTipo==='todos');
-    b.classList.toggle('active',on);
-    b.setAttribute('aria-pressed',String(on));
-  });
-  const advanced=document.querySelector('.op-filterbar summary');
-  if(advanced) advanced.textContent=_cliTipo!=='todos'||!['todos','atender'].includes(_cliEstado)?'Más filtros · activos':'Más filtros';
-
-  // Actualizar conteo de portales pendientes en el botón
-  const sinPortal = clientesDB.filter(c=>!c.portal_token).length;
-  const btnBulk = document.getElementById('btn-bulk-portales');
-  if(btnBulk) btnBulk.textContent = sinPortal > 0 ? `Portales (${sinPortal})` : 'Portales ✓';
-
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-
-  // ── Construir set de nombres únicos: solo desde tabla clientes (pagos ya no crean entradas huérfanas) ──
-  // Los pases de día ahora van a la tabla `visitas` — no al directorio de socios
-  const nombresSet = new Set();
-  clientesDB.forEach(c => { if(c.nombre) nombresSet.add(c.nombre.trim()); });
-  // ── Zero-data empty state (no clients AND no payments at all) ──
-  if(!nombresSet.size){
-    if(kpisEl) kpisEl.innerHTML = '';
-    listEl.innerHTML = `
-      <div class="empty-state" style="padding:60px 20px;">
-        <div class="empty-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-        <div class="empty-title">Tu primer cliente está a un paso</div>
-        <div class="empty-sub" style="max-width:360px;">Agrega los datos de tu cliente. Puedes registrar su membresía y su primer pago después.</div>
-        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;justify-content:center;">
-          <button class="btn btn-primary" onclick="openModal('solo-cliente')">Agregar primer cliente</button>
-          <button class="btn btn-outline" onclick="go('crm', document.getElementById('nav-crm'))">Agregar prospecto</button>
-        </div>
-      </div>`;
-    document.getElementById('clientes-pagination')?.remove();
-    return;
-  }
-
-  // ── Construir lista de clientes con estado y tipo ────────────────
-  // Índices (una sola pasada) para no escanear `pagos`/`clientesDB` por cada cliente del .map de abajo.
-  const _pagosPorCliente = new Map();
-  for(const p of pagos){
-    if(p.notas==='__sin_pago__') continue;
-    const k=(p.cliente||'').trim(); if(!k) continue;
-    let arr=_pagosPorCliente.get(k); if(!arr){ arr=[]; _pagosPorCliente.set(k,arr); }
-    arr.push(p);
-  }
-  const _cliPorNombre = new Map(), _nombresDuplicados=new Set();
-  for(const c of clientesDB){
-    const n=(c.nombre||'').trim();if(!n) continue;
-    if(_cliPorNombre.has(n)) _nombresDuplicados.add(n);else _cliPorNombre.set(n,c);
-  }
-
-  // Estado real por cliente (regla canónica: incluye paquetes agotados como vencidos)
-  const _estadoMap = estadoMembresiaPorCliente();
-
-  let clientes = [...nombresSet].map(nombre => {
-    // Identidad desde tabla clientes
-    const cliRec = _cliPorNombre.get(nombre) || {};
-    const telefono     = _nombresDuplicados.has(nombre)?'':cliRec.telefono||'';
-    const cumpleanos   = cliRec.cumpleanos || null;
-    const cliId        = cliRec.id || null;
-    const numeroCliente = cliRec.numero_cliente || null;
-
-    // Pagos reales (excluir __sin_pago__) — desde el índice pre-construido
-    const todosPagos = _pagosPorCliente.get(nombre) || [];
-    const pagosOrd   = [...todosPagos].sort((a,b)=>{
-      const av=a.vence||'', bv=b.vence||'';
-      if(bv!==av) return bv.localeCompare(av);
-      return (b.fecha||'').localeCompare(a.fecha||'');
-    });
-    const ultimo = pagosOrd[0]||null;
-    const total  = todosPagos.length;
-
-    // Estado membresía por regla canónica (misma que el kiosco/app): un paquete
-    // AGOTADO con fecha futura ya cuenta como vencido; pases de día no se marcan vencidos.
-    let estado = 'sin-fecha', diff = null;
-    const _est = _estadoMap.get(nombre);
-    if(ultimo && ultimo.vence && ultimo.vence.length>=10 && ultimo.vence!=='—'){
-      const vDate = new Date(ultimo.vence+'T12:00:00');
-      diff = Math.ceil((vDate-hoy)/(1000*60*60*24));
-    }
-    if(_est){
-      // Cliente con pago real (no-pase): el helper decide acceso
-      estado = _est.congelado ? 'congelado' : !_est.acceso ? (_est.agotado||_est.mejorVence?'vencido':'sin-fecha')
-             : (_est.diasRest!=null && _est.diasRest<=14 ? 'por-vencer' : 'activo');
-      diff = _est.diasRest;
-    } else if(ultimo && esPaseDia(ultimo.plan) && diff!=null){
-      estado = diff<0?'sin-fecha':'activo';   // solo pases de día
-    }
-
-    // Tipo
-    const tienePaquete = todosPagos.some(p=>!esPaseDia(p.plan));
-    const tipo = !total ? 'sin-plan' : (tienePaquete?'paquete':'pase');
-
-    return {
-      nombre, telefono, cumpleanos, cliId, numeroCliente,
-      nivel: cliRec.nivel||null,   // padel: nivel de juego del alumno
-      plan: _est?.pago?.plan || (ultimo?ultimo.plan:'Sin membresía'),
-      vence: _est?_est.mejorVence:ultimo?.vence,
-      agotado: _est?.agotado,
-      monto: ultimo?ultimo.monto:0,
-      total, estado, diff, tipo
-    };
-  });
-
-  // ── KPIs generales (siempre sobre todos los clientes) ────────────
-  const totalC      = clientes.length;
-  const nActivos    = clientes.filter(c=>c.estado==='activo').length;
-  const nPorVencer  = clientes.filter(c=>c.estado==='por-vencer').length;
-  const nVencidos   = clientes.filter(c=>c.estado==='vencido').length;
-  const nPaquetes   = clientes.filter(c=>c.tipo==='paquete').length;
-  const nPases      = clientes.filter(c=>c.tipo==='pase').length;
-
-  if(kpisEl) kpisEl.innerHTML = `
-    <div class="kpi-card" style="--kpi-color:var(--accent)">
-      <div class="kpi-label">Total Clientes</div>
-      <div class="kpi-value">${totalC}</div>
-      <div class="kpi-meta">En el directorio</div>
-    </div>
-    <div class="kpi-card" style="--kpi-color:#a78bfa">
-      <div class="kpi-label" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg> Paquetes</div>
-      <div class="kpi-value">${nPaquetes}</div>
-      <div class="kpi-meta">${totalC>0?Math.round(nPaquetes/totalC*100):0}% del directorio</div>
-    </div>
-    <div class="kpi-card" style="--kpi-color:#f472b6">
-      <div class="kpi-label" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><line x1="9" y1="9" x2="9" y2="15"/></svg> Pase de Día</div>
-      <div class="kpi-value">${nPases}</div>
-      <div class="kpi-meta">${totalC>0?Math.round(nPases/totalC*100):0}% del directorio</div>
-    </div>
-    <div class="kpi-card" style="--kpi-color:var(--warn)">
-      <div class="kpi-label" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Por atender</div>
-      <div class="kpi-value">${nPorVencer + nVencidos}</div>
-      <div class="kpi-meta">Por vencer + Vencidos</div>
-    </div>`;
-
-  // Badge sidebar
-  const badge = document.getElementById('badge-clientes');
-  if(badge){
-    const n = nPorVencer + nVencidos;
-    badge.textContent = n;
-    badge.style.display = n > 0 ? '' : 'none';
-  }
-
-  // ── Aplicar filtros ──────────────────────────────────────────────
-  let lista = clientes;
-  if(_cliEstado === 'atender') lista = lista.filter(c=>c.estado==='vencido'||c.estado==='por-vencer');
-  else if(_cliEstado !== 'todos') lista = lista.filter(c => c.estado === _cliEstado);
-  if(_cliTipo   !== 'todos') lista = lista.filter(c => c.tipo   === _cliTipo);
-  if(busq){
-    const normalizar = valor => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const termino = normalizar(busq);
-    const digitos = /^[+\d()\s-]+$/.test(busq) && busq.replace(/\D/g,'');
-    lista = lista.filter(c => normalizar(c.nombre).includes(termino) || String(c.numeroCliente ?? '') === termino ||
-      (digitos && String(c.telefono || '').replace(/\D/g,'').includes(digitos)));
-  }
-
-  // Ordenar: vencidos → por-vencer → activos → sin-fecha; dentro de cada grupo por diff
-  const ordenEstado = { vencido:0, 'por-vencer':1, activo:2, 'sin-fecha':3 };
-  lista.sort((a,b)=>{
-    const oe = (ordenEstado[a.estado]??3) - (ordenEstado[b.estado]??3);
-    if(oe !== 0) return oe;
-    return (a.diff??999) - (b.diff??999);
-  });
-
-  if(!lista.length){
-    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div><div class="empty-title">Sin resultados</div><div class="empty-sub">Prueba con otro nombre o quita los filtros.</div><button type="button" class="btn btn-outline btn-sm" onclick="limpiarFiltrosClientes()">Ver todos los clientes</button></div>`;
-    document.getElementById('clientes-pagination')?.remove();
-    return;
-  }
-
-  // ── Paginación ───────────────────────────────────────────────────
-  const PAGE = 50;
-  if(typeof _cliPage === 'undefined' || window._cliLastTotal !== lista.length) _cliPage = 0;
-  window._cliLastTotal = lista.length;
-  const totalPages = Math.ceil(lista.length / PAGE);
-  _cliPage = Math.min(_cliPage, totalPages - 1);
-  const paginated = lista.slice(_cliPage * PAGE, (_cliPage + 1) * PAGE);
-
-  // ── Render tarjetas ──────────────────────────────────────────────
-
-  const esCfg = {
-    activo:      { color:'var(--ok)',     bg:'rgba(16,185,129,.10)',  label:'Activo',     icon:'✓' },
-    'por-vencer':{ color:'var(--warn)',   bg:'rgba(251,191,36,.10)',  label:'Por vencer', icon:'' },
-    vencido:     { color:'var(--danger)', bg:'rgba(248,113,113,.10)', label:'Vencido',    icon:'' },
-    congelado: {color:'var(--blue)',bg:'var(--card2)',label:'Congelado',icon:''},
-    'sin-fecha': { color:'var(--text3)',  bg:'rgba(100,116,139,.10)', label:'Sin fecha',  icon:'' },
-  };
-
-  // 2.4 — Mapa de referidos: cuántos clientes tienen a X como referido_por
-  const refCount = {};
-  clientesDB.forEach(r=>{ if(r.referido_por){ const k=r.referido_por.trim(); refCount[k]=(refCount[k]||0)+1; } });
-
-  // 2.1 — Mapa de membresías congeladas por cliente
-  const frozenClientes = new Set(
-    pagos.filter(p=>p.congelado&&!esPaseDia(p.plan)).map(p=>(p.cliente||'').trim())
-  );
-
-  // Cobrar con link: solo si el gym tiene Stripe conectado (poblado en loadConfigFromSupabase)
-  const _cliStripeId = gymConfig?.stripe_account_id || null;
-
-  listEl.innerHTML = paginated.map(c => {
-    const cfg = esCfg[c.estado] || esCfg['sin-fecha'];
-
-    const venceFmt = c.vence && c.vence.length >= 10
-      ? fmtDate(c.vence)
-      : '—';
-    const diasLabel = c.estado==='congelado'?'Congelada':c.agotado?'Clases agotadas':c.diff !== null
-      ? (c.diff < 0 ? `Venció hace ${Math.abs(c.diff)}d` : c.diff===0 ? 'Vence hoy' : `Vence en ${c.diff}d`)
-      : 'Sin fecha';
-
-    // Badge tipo
-    const tipoBadge = c.tipo === 'paquete'
-      ? `<span style="font-size:var(--fs-xs);padding:2px 7px;border-radius:10px;background:rgba(139,92,246,.15);color:var(--violet);font-weight:700;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M6.5 6.5h11v11h-11z"/><path d="M3 10v4M21 10v4M6.5 12H3M21 12h-3.5"/></svg> Paquete</span>`
-      : `<span style="font-size:var(--fs-xs);padding:2px 7px;border-radius:10px;background:rgba(244,114,182,.12);color:#f472b6;font-weight:700;">Pase de Día</span>`;
-
-    // Historial últimas compras
-    const historial = pagos
-      .filter(p=>(p.cliente||'').trim()===c.nombre)
-      .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))
-      .slice(0,3);
-    const histHtml = historial.map(h=>`
-      <span style="font-size:var(--fs-xs);padding:2px 8px;border-radius:10px;background:var(--card2);color:var(--text3);border:1px solid var(--border);">
-        ${h.fecha||'—'} · ${esPagoDeTienda(h)?'Cobro original ':''}${_pvMoney2(h.monto)} · ${esc(h.plan||'—')}
-      </span>`).join('');
-
-    // WhatsApp
-    const tel   = (c.telefono||'').replace(/\D/g,'');
-    const numWA = tel.length===10 ? '52'+tel : tel;
-    const editBtn = `<button onclick="abrirEditarTelefono('${esc(c.nombre)}')"
-         title="Editar información"
-         style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
-                border-radius:8px;background:var(--card2);color:var(--text3);font-size:var(--fs-base);
-                border:1px solid var(--border);cursor:pointer;flex-shrink:0;">
-         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-       </button>`;
-    const delBtn = `<button onclick="deleteCliente('${esc(c.nombre)}',${c.cliId?`'${c.cliId}'`:'null'},event)"
-         title="Eliminar cliente"
-         style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
-                border-radius:8px;background:rgba(239,68,68,.08);color:var(--danger);font-size:var(--fs-base);
-                border:1px solid rgba(239,68,68,.2);cursor:pointer;flex-shrink:0;transition:background .15s;"
-         onmouseenter="this.style.background='rgba(239,68,68,.18)'" onmouseleave="this.style.background='rgba(239,68,68,.08)'">
-         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-       </button>`;
-    const cliDbRec    = clientesDB.find(x=>x.nombre===c.nombre)||{};
-    const qrToken     = cliDbRec.qr_token || '';
-    const cliDbId     = cliDbRec.id || c.cliId || '';
-    const portalToken = cliDbRec.portal_token || '';
-    const sinPortalBadge = cliDbId && !portalToken
-      ? `<span title="Portal no enviado — abre la ficha para generarlo"
-              style="font-size:var(--fs-xs);padding:2px 7px;border-radius:10px;
-                     background:rgba(251,146,60,.1);color:#FDBA74;font-weight:700;
-                     border:1px solid rgba(251,146,60,.25);cursor:help;">Sin portal</span>`
-      : '';
-    const qrBtn = qrToken ? `<button onclick="event.stopPropagation();showClientQR('${esc(c.nombre)}','${qrToken}')"
-         title="Ver QR de check-in"
-         style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
-                border-radius:8px;background:color-mix(in srgb, var(--accent) 8%, transparent);color:var(--accent);font-size:var(--fs-base);
-                border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);cursor:pointer;flex-shrink:0;">▦</button>` : '';
-    const medBtn = cliDbId ? `<button onclick="event.stopPropagation();openMedidasCliente('${esc(c.nombre)}','${cliDbId}')"
-         title="Medidas de progreso"
-         style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
-                border-radius:8px;background:rgba(139,92,246,.08);color:var(--violet);font-size:var(--fs-base);
-                border:1px solid rgba(139,92,246,.22);cursor:pointer;flex-shrink:0;transition:background .15s;"
-         onmouseenter="this.style.background='rgba(139,92,246,.18)'" onmouseleave="this.style.background='rgba(139,92,246,.08)'"></button>` : '';
-    // Botón "Cobrar" — abre el wizard Cobrar con link con este cliente preseleccionado
-    const cobrarBtn = _cliStripeId && CoreCobros.canCreate()
-      ? `<button class="btn btn-outline btn-sm" data-cliente="${esc(c.nombre).replace(/"/g,'&quot;')}" onclick="event.stopPropagation();openCobrarLink(this.dataset.cliente)"
-           title="Cobrar con link de pago (Stripe)"
-           style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;
-                  background:color-mix(in srgb, var(--accent) 8%, transparent);color:var(--accent);
-                  font-size:var(--fs-xs);font-weight:700;border:1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-                  cursor:pointer;white-space:nowrap;flex-shrink:0;">
-           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Crear enlace de cobro</button>`
-      : '';
-    const homonimo=_nombresDuplicados.has(c.nombre);
-    const contacto=homonimo?pvBotonHomonimo():numWA.length>=12
-      ? `<a href="https://wa.me/${numWA}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Contactar por WhatsApp</a>`
-      : `<button data-socio="${esc(c.nombre).replace(/"/g,'&quot;')}" onclick="abrirEditarTelefono(this.dataset.socio)" class="btn btn-outline btn-sm">Agregar número</button>`;
-    const waBtn=`<div style="display:flex;gap:6px;align-items:center;">${contacto}${cobrarBtn}${numWA.length>=12?editBtn:''}${qrBtn}${medBtn}${delBtn}</div>`;
-
-    // Ola 3 (densidad): la fila muestra NOMBRE + contacto + UN estado.
-    // El resto (tipo, congelado, referidos, portal, historial y las 6 acciones)
-    // vive en el menú ··· y en la ficha del cliente — nada se elimina.
-    const extras = [
-      frozenClientes.has(c.nombre) ? 'Congelado' : '',
-      (refCount[c.nombre]||0) > 0 ? `${refCount[c.nombre]} referido${refCount[c.nombre]!==1?'s':''}` : '',
-      cliDbId && !portalToken ? 'Sin portal' : ''
-    ].filter(Boolean);
-
-    return `<div class="cli-row" tabindex="0" data-socio="${esc(c.nombre).replace(/"/g,'&quot;')}" onclick="openClientePanel(this.dataset.socio)" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();this.click()}"
-                 style="display:flex;align-items:center;gap:16px;padding:18px 18px;min-height:var(--row-h);
-                         background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);
-                         border-left:3px solid ${cfg.color};cursor:pointer;transition:background .15s;"
-                 onmouseenter="this.style.background='var(--card2)'" onmouseleave="this.style.background='var(--card)'">
-      ${getAvatarHTML(c.nombre, 48, c.foto_url||null)}
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:var(--fs-lg);font-weight:600;color:var(--text);letter-spacing:-.2px;
-                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.nombre)}${(_gymVertical==='padel'&&c.nivel)?` <span style="font-family:var(--fm);font-size:var(--fs-xs);font-weight:600;background:rgba(198,232,75,.12);color:#C6E84B;border-radius:99px;padding:2px 9px;vertical-align:2px;">${esc(c.nivel)}</span>`:''}</div>
-        <div style="font-size:var(--fs-sm);color:var(--text3);margin-top:3px;
-                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          ${c.numeroCliente ? `#${c.numeroCliente} · ` : ''}${tel ? `${tel} · ` : ''}${esc(c.plan||'—')}<span class="cli-paq" data-cid="${c.cliId||''}"></span>
-          ${extras.length ? ` · ${extras.join(' · ')}` : ''}
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
-        <span style="font-size:var(--fs-sm);padding:5px 12px;border-radius:var(--r-full);
-                     background:${cfg.bg};color:${cfg.color};font-weight:500;white-space:nowrap;">${diasLabel}</span>
-        <div class="row-menu-wrap" onclick="event.stopPropagation()">
-          <button class="row-menu-btn" title="Acciones" aria-label="Acciones de ${esc(c.nombre)}"
-                  onclick="toggleRowMenu(this)">···</button>
-          <div class="cli-menu">${waBtn}</div>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-
-  // ── Render pagination controls ───────────────────────────────────
-  let pag = document.getElementById('clientes-pagination');
-  if(!pag){ pag = document.createElement('div'); pag.id='clientes-pagination'; listEl.after(pag); }
-  if(totalPages <= 1){ pag.innerHTML=''; }
-  else {
-    const start = _cliPage * PAGE + 1;
-    const end   = Math.min((_cliPage + 1) * PAGE, lista.length);
-    pag.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 4px;gap:10px;flex-wrap:wrap;">
-        <span style="font-size:var(--fs-xs);color:var(--text3);">Mostrando <strong style="color:var(--text);">${start}–${end}</strong> de <strong style="color:var(--text);">${lista.length}</strong> clientes</span>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <button onclick="_cliPage=Math.max(0,_cliPage-1);renderClientes()" ${_cliPage===0?'disabled':''} class="btn btn-outline btn-sm" style="padding:5px 12px;">← Anterior</button>
-          ${Array.from({length:totalPages},(_,i)=>`
-            <button onclick="_cliPage=${i};renderClientes()" class="btn btn-sm" style="padding:5px 10px;min-width:32px;${i===_cliPage?'background:var(--accent);color:#000;font-weight:700;':''}">${i+1}</button>
-          `).join('')}
-          <button onclick="_cliPage=Math.min(totalPages-1,_cliPage+1);renderClientes()" ${_cliPage===totalPages-1?'disabled':''} class="btn btn-outline btn-sm" style="padding:5px 12px;">Siguiente →</button>
-        </div>
-      </div>`;
-  }
-  _pintarPaquetesListaClientes();
+  return window.CoreClientes?.render();
 }
 
 // Clases que le quedan a cada cliente de la PÁGINA visible: una sola llamada a la
@@ -15342,12 +14981,23 @@ async function mostrarDevolucionesFicha(historial, totalCentavos){
   total.textContent = porConfirmar ? 'Por confirmar' : _pvMoney2((totalCentavos-devuelto)/100);
 }
 
-function openClientePanel(nombreCliente){
+function openClientePanel(nombreCliente, clienteId){
+  if(roleBlocksView('clientes'))return;
+  const ctx=contextoPagoGym();
+  const norm=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const propios=clientesDB.filter(c=>c.gym_id==null||String(c.gym_id)===String(ctx.vista));
+  const matches=propios.filter(c=>norm(c.nombre)===norm(nombreCliente));
+  const cliRec=clienteId!=null?propios.find(c=>String(c.id)===String(clienteId)):matches.length===1?matches[0]:null;
+  if(!cliRec){toast('Selecciona al socio por su número en Clientes.');return;}
+  nombreCliente=cliRec.nombre;
+  const homonimo=propios.filter(c=>norm(c.nombre)===norm(nombreCliente)).length>1;
+  const ficha=window._fichaClienteActual={id:cliRec.id,nombre:nombreCliente,homonimo,ctx};
+  const vigente=()=>window._fichaClienteActual===ficha&&pagoGymVigente(ctx);
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   // Identity data from clientes table
-  const cliRec = clientesDB.find(c=>c.nombre===nombreCliente)||{};
+
   const historial = pagos
-    .filter(p=>(p.cliente||'').trim()===nombreCliente && p.notas!=='__sin_pago__')
+    .filter(p=>(p.gym_id==null||String(p.gym_id)===String(ctx.vista)) && p.notas!=='__sin_pago__' && (p.cliente_id!=null?String(p.cliente_id)===String(cliRec.id):!homonimo&&norm(p.cliente)===norm(nombreCliente)))
     .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
 
   const ultimo     = historial[0]||null;
@@ -15357,14 +15007,14 @@ function openClientePanel(nombreCliente){
 
   // Estado membresía por regla canónica (misma que el kiosco/app y la lista)
   let estado='sin-fecha', diff=null;
-  const _estDet = estadoMembresiaPorCliente().get(nombreCliente);
+  const _estDet = homonimo?null:estadoMembresiaPorCliente().get(nombreCliente);
   if(ultimo && ultimo.vence && ultimo.vence.length>=10 && ultimo.vence!=='—'){
     const vDate=new Date(ultimo.vence+'T12:00:00');
     diff=Math.ceil((vDate-hoy)/(1000*60*60*24));
   }
   if(_estDet){
     estado = _estDet.congelado ? 'congelado' : !_estDet.acceso ? (_estDet.agotado||_estDet.mejorVence?'vencido':'sin-fecha')
-           : (_estDet.diasRest!=null && _estDet.diasRest<=14 ? 'por-vencer' : 'activo');
+           : (_estDet.diasRest!=null && _estDet.diasRest<=7 ? 'por-vencer' : 'activo');
     diff=_estDet.diasRest;
   } else if(ultimo && esPaseDia(ultimo.plan) && diff!=null){
     estado = diff<0?'sin-fecha':'activo';
@@ -15376,17 +15026,17 @@ function openClientePanel(nombreCliente){
     congelado: {color:'var(--blue)',label:'Congelada',icon:''},
     'sin-fecha': {color:'var(--text3)',  label:'Sin membresía',  icon:''},
   };
-  const cfg  = esCfg[estado];
+  const cfg  = homonimo?{color:'var(--text3)',label:'Requiere revisión de identidad',icon:''}:esCfg[estado];
   const tipo = historial.some(p=>!esPaseDia(p.plan)) ? 'Paquete / Membresía' : (historial.length?'Pase de Día':'Sin membresía');
   // Use clientes table for contact info (more reliable than pagos)
-  const homonimo=clientesDB.filter(c=>(c.nombre||'').trim()===nombreCliente).length>1;
-  const tel = homonimo?'':(cliRec.telefono||(ultimo?ultimo.telefono:'')||'').replace(/\D/g,'');
+
+  const tel = (cliRec.telefono||(!homonimo&&ultimo?ultimo.telefono:'')||'').replace(/\D/g,'');
 
   // Header
   const avatarEl = document.getElementById('cpanel-avatar');
   if(avatarEl) avatarEl.innerHTML = getAvatarHTML(nombreCliente, 52);
   document.getElementById('cpanel-nombre').textContent = nombreCliente;
-  document.getElementById('cpanel-sub').textContent = `${tipo} · ${historial.length} pago${historial.length!==1?'s':''} registrados`;
+  document.getElementById('cpanel-sub').textContent = 'Socio '+(cliRec.numero_cliente||cliRec.id)+' · '+tipo;
 
   // KPIs
   const meses=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -15395,7 +15045,7 @@ function openClientePanel(nombreCliente){
     : (cliRec.created_at ? (() => { const d=new Date(cliRec.created_at); return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`; })() : '—');
   document.getElementById('cpanel-kpis').innerHTML = `
     <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;">
-      <div style="font-size:var(--fs-xs);color:var(--text3);margin-bottom:4px;">${tieneTienda?'Total tras devoluciones registradas':'Total pagado'}</div>
+      <div style="font-size:var(--fs-xs);color:var(--text3);margin-bottom:4px;">${homonimo?'Total de pagos identificados':tieneTienda?'Total tras devoluciones registradas':'Total pagado'}</div>
       <div id="cpanel-total-pagado" style="font-size:var(--fs-lg);font-weight:800;color:var(--ok);">${tieneTienda?'Consultando…':_pvMoney2(totalCentavos/100)}</div>
     </div>
     <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;">
@@ -15408,7 +15058,7 @@ function openClientePanel(nombreCliente){
     </div>
     <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;">
       <div style="font-size:var(--fs-xs);color:var(--text3);margin-bottom:4px;">${cfg.icon} Estado</div>
-      <div style="font-size:var(--fs-sm);font-weight:700;color:${cfg.color};">${cfg.label}</div>
+      <div id="cpanel-estado" style="font-size:var(--fs-sm);font-weight:700;color:var(--text3);">Por confirmar</div>
     </div>`;
 
   // Membresía actual
@@ -15419,7 +15069,7 @@ function openClientePanel(nombreCliente){
 
   // 2.4 — Referidos info
   const refPor  = cliRec.referido_por ? `<div style="margin-top:8px;font-size:var(--fs-sm);color:var(--text3);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-6 8-6"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Referido por: <strong style="color:var(--text);">${esc(cliRec.referido_por)}</strong></div>` : '';
-  const misRefs = clientesDB.filter(r=>r.referido_por===nombreCliente);
+  const misRefs = homonimo?[]:propios.filter(r=>r.referido_por===nombreCliente);
   const refInfo = misRefs.length>0
     ? `<div style="margin-top:5px;font-size:var(--fs-sm);color:var(--violet);font-weight:600;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Ha referido a ${misRefs.length} socio${misRefs.length!==1?'s':''}: ${misRefs.map(r=>esc(r.nombre)).join(', ')}</div>`
     : '';
@@ -15440,14 +15090,13 @@ function openClientePanel(nombreCliente){
   // Clases que le quedan: lo calcula la base (estado_paquete_cliente), la MISMA
   // regla que descuenta el check-in y que pinta la lista de la clase. Así la
   // ficha, la lista y la app del cliente nunca dicen números distintos.
-  cargarResumenFicha(cliRec,historial);
+  cargarResumenFicha(cliRec,historial,homonimo);
   _pintarTardiasFicha(cliRec.id);
 
   // Acciones
   const numWA = tel.length===10?'52'+tel:tel;
   const accs = [];
-  if(homonimo) accs.push(pvBotonHomonimo());
-  else if(numWA.length>=12){
+  if(numWA.length>=12){
     accs.push(`<a href="https://wa.me/${numWA}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Contactar por WhatsApp</a>`);
   }
   accs.push(`<button data-editar-ficha
@@ -15460,11 +15109,32 @@ function openClientePanel(nombreCliente){
   if(gymConfig?.stripe_account_id && CoreCobros.canCreate()) accs.splice(1,0,'<button class="btn btn-outline" data-ficha-link>Crear enlace de cobro</button>');
   const actions=document.getElementById('cpanel-acciones');
   actions.innerHTML=accs.join('');
-  if(!homonimo && cliRec.id && puedeReservarMostrador()) agregarAccionReagenda(actions,cliRec.id);
-  actions.querySelector('[data-ficha-pago]').onclick=()=>{closeClientePanel();openModal('pago');_pcSelect(nombreCliente);};
+  if(cliRec.id && puedeReservarMostrador()){
+    agregarAccionReagenda(actions,cliRec.id);
+    const reservar=document.createElement('button');reservar.className='btn btn-outline';reservar.textContent='Reservar clase';
+    reservar.onclick=()=>{if(vigente()){closeClientePanel();abrirMostradorDesdeInicio();}};actions.append(reservar);
+  }
+  actions.querySelector('[data-ficha-pago]').onclick=()=>{if(!vigente())return;closeClientePanel();openModal('pago');_pcSelect(nombreCliente);};
   const link=actions.querySelector('[data-ficha-link]');
-  if(link) link.onclick=()=>{closeClientePanel();openCobrarLink(nombreCliente);};
-  actions.querySelector('[data-editar-ficha]').onclick=()=>abrirEditarCliente(nombreCliente);
+  if(link) link.onclick=()=>{if(!vigente())return;closeClientePanel();openCobrarLink(nombreCliente);};
+  actions.querySelector('[data-editar-ficha]').onclick=()=>{if(vigente())abrirEditarCliente(nombreCliente);};
+  if(homonimo){
+    actions.querySelectorAll('[data-editar-ficha],[data-ficha-pago],[data-ficha-link]').forEach(b=>b.remove());
+    const aviso=document.createElement('p');aviso.textContent='Requiere revisión de identidad para editar o cobrar con los formularios por nombre.';actions.append(aviso);
+  }
+  if(roleBlocksView('pagos'))actions.querySelector('[data-ficha-pago]')?.remove();
+  const extras=document.createElement('details');extras.className='op-extra';
+  const titulo=document.createElement('summary');titulo.textContent='Más acciones';extras.append(titulo);
+  function accionExtra(texto,accion){
+    const boton=document.createElement('button');boton.className='btn btn-outline';boton.textContent=texto;
+    boton.onclick=e=>{if(vigente())accion(e);};extras.append(boton);
+  }
+  if(cliRec.qr_token)accionExtra('Ver QR personal',()=>showClientQR(nombreCliente,cliRec.qr_token));
+  accionExtra('Medidas de progreso',()=>openMedidasCliente(nombreCliente,cliRec.id));
+  if(!homonimo && ['admin','staff','superadmin'].includes(currentUser?.rol))
+    accionExtra('Eliminar cliente',e=>deleteCliente(nombreCliente,cliRec.id,e));
+  actions.append(extras);
+
 
   // Historial completo
   const mesesES=['enero','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -15572,11 +15242,19 @@ function openClientePanel(nombreCliente){
   const notaFechaEl = document.getElementById('cpanel-nota-fecha');
   if(notaFechaEl) notaFechaEl.value = hoyStr;
   document.getElementById('cpanel-notas-list').innerHTML = `<div style="text-align:center;padding:12px;color:var(--text3);font-size:var(--fs-sm);">Cargando...</div>`;
-  loadClienteNotas(nombreCliente);
+  document.getElementById('cpanel-nota-form').hidden=homonimo;
+  _clienteNotasNombre='';_clienteNotasActual=[];
+  if(homonimo)document.getElementById('cpanel-notas-list').textContent='El seguimiento por nombre requiere revisión de identidad.';
+  else loadClienteNotas(nombreCliente);
 
   // Cargar asistencia
   document.getElementById('cpanel-asistencia-stats').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:10px;color:var(--text3);font-size:var(--fs-sm);">Cargando...</div>`;
-  loadClienteAsistencia(nombreCliente);
+  if(homonimo){
+    document.getElementById('cpanel-asistencia-stats').textContent='La asistencia por nombre requiere revisión de identidad.';
+    document.getElementById('cpanel-asistencia-list').replaceChildren();
+    document.getElementById('cpanel-qr-body').textContent='Consulta el QR identificado en el portal personal del socio.';
+  }else loadClienteAsistencia(nombreCliente);
+  if(roleOcultaDinero()){document.getElementById('cpanel-kpis').replaceChildren();document.getElementById('cpanel-historial').textContent='Consulta los movimientos con administración.';}
 
   // Abrir panel
   document.getElementById('clientePanel').classList.add('open');
@@ -15620,6 +15298,7 @@ function imprimirQRCliente(nombre){
 }
 
 function closeClientePanel(){
+  window._fichaClienteActual=null;
   document.getElementById('clientePanel').classList.remove('open');
   document.getElementById('cliente-panel-overlay').style.display = 'none';
 }
@@ -15630,6 +15309,9 @@ let _clienteNotasActual = []; // cache de notas del cliente abierto
 let _clienteNotasNombre = '';
 
 async function loadClienteAsistencia(nombre){
+  const ficha=window._fichaClienteActual;
+  if(!ficha || ficha.homonimo || ficha.nombre!==nombre)return;
+  const vigente=()=>ficha&&window._fichaClienteActual===ficha&&pagoGymVigente(ficha.ctx);
   const statsEl = document.getElementById('cpanel-asistencia-stats');
   const listEl  = document.getElementById('cpanel-asistencia-list');
   if(!statsEl||!listEl) return;
@@ -15641,6 +15323,7 @@ async function loadClienteAsistencia(nombre){
       .order('created_at', {ascending:false})
       .limit(60);
 
+    if(!vigente())return;
     if(error) throw error;
 
     const checkins = data||[];
@@ -15709,6 +15392,7 @@ async function loadClienteAsistencia(nombre){
     }).join('');
 
   } catch(e){
+    if(!vigente())return;
     console.error('Error cargando asistencia:', e);
     statsEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:10px;color:var(--text3);font-size:var(--fs-sm);">No se pudieron cargar los datos de asistencia.</div>`;
     listEl.innerHTML = '';
@@ -15716,8 +15400,11 @@ async function loadClienteAsistencia(nombre){
 }
 
 async function loadClienteNotas(nombre){
+  const ficha=window._fichaClienteActual;
+  if(!ficha || ficha.homonimo || ficha.nombre!==nombre)return;
   _clienteNotasNombre = nombre;
   const { data, error } = await gf(window.supabaseClient.from('cliente_notas').select('*')).eq('cliente', nombre).order('fecha', {ascending:false}).order('created_at', {ascending:false});
+  if(!ficha||window._fichaClienteActual!==ficha||!pagoGymVigente(ficha.ctx))return;
   if(error){ console.error('Error cargando notas:', error); if(_handleSessionError(error))return; _clienteNotasActual=[]; }
   else _clienteNotasActual = data||[];
   renderClienteNotas();

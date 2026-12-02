@@ -39,9 +39,8 @@ function resultadosBusquedaCore(texto, incluirPagos=false){
     ),c=>{
       const ambiguo=cantidad.get(normaliza(c.nombre))>1;
       const tel=String(c.telefono||'').replace(/\D/g,'').slice(-4);
-      const sub=[c.numero_cliente!=null?'Socio #'+c.numero_cliente:'',tel?'Tel. ···· '+tel:'',ambiguo?'Ver reservas':''].filter(Boolean).join(' · ')||'Ver ficha';
+      const sub=[c.numero_cliente!=null?'Socio #'+c.numero_cliente:'',tel?'Tel. ···· '+tel:'',ambiguo?'Ver ficha':''].filter(Boolean).join(' · ')||'Ver ficha';
       return resultado('clientes','Clientes',c.nombre,sub,()=>{
-        if(ambiguo){abrirReservasSocio(c.id);return;}
         openClientePanel(c.nombre,c.id);
       });
     });

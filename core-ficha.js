@@ -1,5 +1,5 @@
 // Resumen de la ficha. Acceso, saldo de clases y domiciliación tienen orígenes distintos.
-async function cargarResumenFicha(cliente, historial){
+async function cargarResumenFicha(cliente, historial, identidadAmbigua=false){
   const root=document.getElementById('cpanel-resumen'), gym=MOVE_GYM_ID, user=currentUser;
   const role=user?.rol;
   const visible=()=>root?.isConnected && MOVE_GYM_ID===gym && currentUser===user && currentUser?.rol===role;
@@ -12,8 +12,13 @@ async function cargarResumenFicha(cliente, historial){
     return Number.isFinite(d.getTime())?d.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Mexico_City'}):null;
   }
   async function acceso(){
+    if(identidadAmbigua){write('vigencia','Requiere revisión de identidad');write('clases','Por confirmar');return;}
     const states=await _cargarPaquetesLista([cliente.id],hoy), e=states[cliente.id];
     if(!e) return;
+    if(visible() && window.CoreClientes){
+      const estado=document.getElementById('cpanel-estado');
+      if(estado) estado.textContent=window.CoreClientes.estado(cliente,e,historial,hoy).label;
+    }
     if(e.membresia){
       const dates=historial.filter(p=>p.clases_totales==null && !esPaseDia(p.plan) && fecha(p.vence) && p.vence>=hoy).map(p=>p.vence).sort();
       write('vigencia',fecha(dates.at(-1))||'Vigente · fecha por confirmar');
