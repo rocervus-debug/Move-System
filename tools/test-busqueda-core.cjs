@@ -12,7 +12,7 @@ function entorno(){
     pagos:[{cliente:'Sandra',gym_id:4},{cliente:'Otra sede',gym_id:5}],leads:[],coaches:[],
     contextoPagoGym:()=>({vista:4}),pagoGymVigente:()=>true,roleBlocksView:()=>false,
     roleOcultaDinero:()=>false,document:{getElementById:()=>null},go(){},
-    abrirReservasSocio:id=>abiertas.push(id),openClientePanel:n=>abiertas.push(n)};
+    abrirReservasSocio:id=>abiertas.push(id),openClientePanel:(n,id)=>abiertas.push(id??n)};
   const buscar=vm.runInNewContext(fuente+';resultadosBusquedaCore',ctx);
   return {ctx,buscar,abiertas};
 }

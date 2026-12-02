@@ -29,7 +29,7 @@ function ficha({subscriptions=[], clientes, paquete, bloqueado=false, error=null
     _hoyMX:()=>'2026-11-27', esPaseDia:plan=>plan==='Visita',
     _cargarPaquetesLista:async()=>({2:paquete}),CoreCobros:{frequency:()=> 'Pago único'}};
   const run=vm.runInNewContext(source+'; cargarResumenFicha',context);
-  return {root,queries,facts,leer:(historial=[])=>run(cliente,historial)};
+  return {root,queries,facts,leer:(historial=[],ambiguo=false)=>run(cliente,historial,ambiguo)};
 }
 
 test('La ficha distingue clases de renovación y respeta el gimnasio',async()=>{
@@ -57,4 +57,10 @@ test('Una respuesta fallida o una ficha sustituida nunca confirman una renovaci�
   assert.equal(f.facts.renovacion,undefined);
   const previa=ficha({paquete:{restantes:4}});const lectura=previa.leer();previa.root.isConnected=false;
   await lectura;assert.deepEqual(previa.facts,{});
+});
+
+test('La ficha de un homónimo nunca atribuye el saldo por nombre al socio identificado',async()=>{
+  const f=ficha({paquete:{restantes:8},bloqueado:true});await f.leer([],true);
+  assert.equal(f.facts.clases.textContent,'Por confirmar');
+  assert.equal(f.facts.vigencia.textContent,'Requiere revisión de identidad');
 });
