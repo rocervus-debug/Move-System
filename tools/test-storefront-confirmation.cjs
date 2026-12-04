@@ -19,7 +19,7 @@ test('El servicio distingue una consulta fallida de una orden ausente', async ()
   vm.runInNewContext(stripTypeScriptTypes(source.replace(/^import .*;$/gm, '')), {
     Deno: { serve: callback => { handler = callback; }, env: { get: k => k === 'STRIPE_SECRET_KEY' ? 'fixture' : undefined } },
     createClient: () => ({ from: () => lookup }),
-    URL, Response, console: { error() {} },
+    URL, Response, AbortSignal, console: { error() {} },
     fetch: async () => {
       stripeCalls++;
       return new Response(null, { status: 404 });
@@ -112,6 +112,17 @@ test('Un pago confirmado sin acceso generado ofrece refrescar la orden', async (
   assert.equal(elements['paid-icon'].hidden, false);
   assert.match(elements['page-sub'].textContent, /detalles/);
   assert.match(elements.content.innerHTML, /Refrescar ahora/);
+});
+
+test('La confirmación pública pide login sin afirmar que entrega una sesión', async () => {
+  const { elements } = await openConfirmation('?session_id=sample', [{
+    ok: true, paid: true, status: 'paid', amount_mxn: 125.5,
+    gym: { nombre: 'México', slug: 'demo' },
+    cliente: { portal_link: 'https://myvelum.app/atleta', requires_login: true }
+  }]);
+  assert.match(elements['page-sub'].textContent, /Entra con tus datos/);
+  assert.match(elements.content.innerHTML, /Iniciar sesión en mi portal/);
+  assert.doesNotMatch(elements.content.innerHTML, /\?token=/);
 });
 
 test('Una clase que se llena durante el pago conserva el paquete y explica cómo reagendar', async () => {

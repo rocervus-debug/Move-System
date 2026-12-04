@@ -12,7 +12,7 @@ const APP_URL = new URL(Deno.env.get('SITE_URL') || 'https://myvelum.app').origi
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-portal-token',
 };
 function json(b: unknown, s = 200){ return new Response(JSON.stringify(b),{status:s,headers:{...CORS,'Content-Type':'application/json'}}); }
 
@@ -22,6 +22,16 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     const sessionId = url.searchParams.get('session_id') || '';
     if (!sessionId || !sessionId.startsWith('cs_')) return json({ error: 'session_id requerido' }, 400);
+    // Una referencia de compra no acredita la identidad del atleta. Solo devolver
+    // su enlace secreto si el solicitante ya posee el token de esa misma ficha.
+    const portalToken = req.headers.get('x-portal-token') || '';
+    const portalAccess = (cliente: any) => {
+      const authenticated = !!portalToken && portalToken === cliente?.portal_token;
+      return {
+        portal_link: authenticated ? `${APP_URL}/atleta?token=${encodeURIComponent(portalToken)}` : `${APP_URL}/atleta`,
+        requires_login: !authenticated,
+      };
+    };
 
     const db = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -41,7 +51,7 @@ Deno.serve(async (req: Request) => {
       const { data: sf } = await db.from('gym_storefront').select('slug').eq('gym_id', order.gym_id).maybeSingle();
       let cliente: any = null;
       if (order.cliente_id) {
-        const { data: c } = await db.from('clientes').select('nombre, email, numero_cliente, portal_token').eq('id', order.cliente_id).maybeSingle();
+        const { data: c } = await db.from('clientes').select('nombre, email, numero_cliente, portal_token').eq('id', order.cliente_id).eq('gym_id', order.gym_id).maybeSingle();
         cliente = c;
       }
       // The charge can settle after checkout completes. Refresh only this paid order.
@@ -81,25 +91,60 @@ Deno.serve(async (req: Request) => {
           nombre: cliente.nombre,
           email: cliente.email,
           numero_cliente: cliente.numero_cliente,
-          portal_link: cliente.portal_token ? `${APP_URL}/atleta?token=${encodeURIComponent(cliente.portal_token)}` : null,
+          ...portalAccess(cliente),
         } : null,
       });
     }
 
-    // Sin orden: puede ser un checkout de SUSCRIPCIÓN (domiciliación). Preguntar a Stripe.
+    // Los cargos directos viven en la cuenta conectada. Resolverla por la sesión
+    // registrada, nunca por un gym o una cuenta que envíe el visitante.
+    const { data: pendingMember, error: memberError } = await db.from('member_subscriptions')
+      .select('gym_id,stripe_account_id').eq('stripe_checkout_session_id', sessionId).maybeSingle();
+    if (memberError) return json({ error: 'No se pudo consultar la mensualidad.' }, 503);
+    let accountId = pendingMember?.stripe_account_id || null;
+    let gymId = pendingMember?.gym_id || null;
+    if (!pendingMember) {
+      const { data: link, error: linkError } = await db.from('payment_links')
+        .select('gym_id').eq('session_id', sessionId).maybeSingle();
+      if (linkError) return json({ error: 'No se pudo consultar el enlace.' }, 503);
+      const { data: recorded, error: recordedError } = await db.from('pagos')
+        .select('gym_id').eq('stripe_session_id', sessionId).maybeSingle();
+      if (recordedError) return json({ error: 'No se pudo consultar el pago.' }, 503);
+      if (link && recorded && link.gym_id !== recorded.gym_id) return json({ error: 'Referencia inconsistente.' }, 409);
+      gymId = link?.gym_id || recorded?.gym_id || null;
+      if (gymId) {
+        const { data: merchant, error: merchantError } = await db.from('gyms')
+          .select('stripe_account_id').eq('id', gymId).maybeSingle();
+        if (merchantError || !merchant) return json({ error: 'No se pudo consultar el comercio.' }, 503);
+        accountId = merchant.stripe_account_id || null;
+      }
+    }
+    if (pendingMember && !accountId) return json({ error: 'La cuenta de cobro requiere revisión.' }, 503);
+
+    // Las sesiones históricas sin cuenta asociada se consultan en la plataforma.
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
     if (stripeKey) {
-      const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, {
-        headers: { 'Authorization': `Bearer ${stripeKey}`, 'Stripe-Version': '2024-11-20.acacia' },
+      const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+        headers: { 'Authorization': `Bearer ${stripeKey}`, 'Stripe-Version': '2024-11-20.acacia',
+          ...(accountId ? { 'Stripe-Account': accountId } : {}) },
+        signal: AbortSignal.timeout(5000),
       });
+      if (!res.ok && res.status !== 404) return json({ error: 'No se pudo confirmar la compra con Stripe. Vuelve a consultar.' }, 503);
       if (res.ok) {
         const session = await res.json();
+        if (session.id !== sessionId || (gymId && session.metadata?.gym_id && Number(session.metadata.gym_id) !== gymId)) {
+          return json({ error: 'Orden no encontrada' }, 404);
+        }
+        if (session.status === 'expired') return json({ ok: true, status: 'expired', paid: false });
         if (session.mode === 'subscription') {
-          const paid = session.payment_status === 'paid' || session.status === 'complete';
+          const paid = session.payment_status === 'paid';
           const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
           let ms: any = null, cliente: any = null, gym: any = null, sfSlug: string | null = null, pkg: any = null;
           if (subId) {
-            const { data } = await db.from('member_subscriptions').select('gym_id, package_id, cliente_id, cliente_nombre, customer_email, amount_cents, status').eq('stripe_subscription_id', subId).maybeSingle();
+            let query = db.from('member_subscriptions').select('gym_id, package_id, cliente_id, cliente_nombre, customer_email, amount_cents, status').eq('stripe_subscription_id', subId);
+            if (gymId) query = query.eq('gym_id', gymId);
+            const { data, error } = await query.maybeSingle();
+            if (error) return json({ error: 'No se pudo consultar la activación.' }, 503);
             ms = data;
           }
           if (ms) {
@@ -110,7 +155,7 @@ Deno.serve(async (req: Request) => {
             const { data: p } = await db.from('packages').select('name, duration_days, num_classes, unlimited_classes').eq('id', ms.package_id).maybeSingle();
             pkg = p;
             if (ms.cliente_id) {
-              const { data: c } = await db.from('clientes').select('nombre, email, numero_cliente, portal_token').eq('id', ms.cliente_id).maybeSingle();
+              const { data: c } = await db.from('clientes').select('nombre, email, numero_cliente, portal_token').eq('id', ms.cliente_id).eq('gym_id', ms.gym_id).maybeSingle();
               cliente = c;
             }
           }
@@ -127,32 +172,30 @@ Deno.serve(async (req: Request) => {
               nombre: cliente.nombre,
               email: cliente.email,
               numero_cliente: cliente.numero_cliente,
-              portal_link: cliente.portal_token ? `${APP_URL}/atleta?token=${encodeURIComponent(cliente.portal_token)}` : null,
+              ...portalAccess(cliente),
             } : null,
           });
         }
         // Pago único SIN orden de storefront: puede ser un LINK DE COBRO manual
         // (source='manual_link') — no crea storefront_orders, el webhook lo registra
         // directo en `pagos` por stripe_session_id. Si la sesión está pagada, buscamos ahí.
-        const paidPay = session.payment_status === 'paid' || session.status === 'complete';
+        const paidPay = session.payment_status === 'paid';
         if (paidPay) {
           const { data: pago } = await db.from('pagos')
-            .select('gym_id, cliente, monto, plan')
+            .select('gym_id, cliente_id, cliente, monto, plan')
             .eq('stripe_session_id', sessionId).maybeSingle();
-          if (pago) {
+          if (pago && (!gymId || pago.gym_id === gymId)) {
             const { data: g } = await db.from('gyms').select('nombre').eq('id', pago.gym_id).maybeSingle();
             const { data: sf } = await db.from('gym_storefront').select('slug').eq('gym_id', pago.gym_id).maybeSingle();
-            // Portal del atleta: el link manual registra el pago por nombre (no cliente_id),
-            // así que resolvemos la ficha por gym_id + nombre para devolver su portal.
-            let cliente: { nombre: string; email: string | null; numero_cliente: number | null; portal_link: string | null } | null = null;
-            if (pago.cliente) {
+            // El nombre no identifica al comprador: no entregar el portal de un homónimo.
+            let cliente: { nombre: string; email: string | null; numero_cliente: number | null; portal_link: string; requires_login: boolean } | null = null;
+            if (pago.cliente_id) {
               const { data: c } = await db.from('clientes')
                 .select('nombre, email, numero_cliente, portal_token')
-                .eq('gym_id', pago.gym_id).eq('nombre', pago.cliente)
-                .order('id', { ascending: true }).limit(1).maybeSingle();
+                .eq('gym_id', pago.gym_id).eq('id', pago.cliente_id).maybeSingle();
               if (c) cliente = {
                 nombre: c.nombre, email: c.email, numero_cliente: c.numero_cliente,
-                portal_link: c.portal_token ? `${APP_URL}/atleta?token=${encodeURIComponent(c.portal_token)}` : null,
+                ...portalAccess(c),
               };
             }
             return json({

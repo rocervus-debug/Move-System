@@ -1,5 +1,12 @@
 # VELUM — Pendientes para la próxima build de la app
 
+## Candidata México · 4 diciembre 2026 · 1.0.9 / 16
+
+- Fuente vigente d54d92a más el header de confirmación segura. `build.js` y `cap copy` ejecutados; copias nativas iguales a www. No se editó www a mano.
+- APK/AAB Android release firmados y archive iOS Apple Development generados en `.context/cierre-mexico/` de moroni. Hashes en build-manifest.json. Proyectos preparados en la rama aislada release/cierre-mexico-20261204.
+- Instalada y lanzada en iPhone16ProMax. Roy confirmó login PULSE/4, Clases, QR y segundo plano: «Todo bien». Paquete final reinstalado con header de confirmación; retorno real de Stripe pendiente de publicación y prueba.
+- Antes de tiendas: confirmar numeración disponible, reserva/cancelación y push físicos, Android real, firma de distribución iOS y autorización. No se publicó la candidata. Ver specs/2026-12-04_cierre-mexico.md.
+
 ## Corte 2 diciembre 2026 · Recorrido del cliente
 
 - Fuente `atleta.html`: cupos coherentes entre agenda y detalle; ocupación desconocida visible; salida de lista de espera comprobada y protegida contra respuestas tardías.

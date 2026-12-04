@@ -57,8 +57,8 @@ const STEPS: Array<{ step: string; desde: number; hasta: number; build: (g: { no
   }) },
   { step: 'd6', desde: 6, hasta: 8, build: (g) => ({
     subject: `Tu prueba termina pronto — decide con calma`,
-    html: shell(`Quedan 2 días de prueba`, [
-      p(`El día 8 se activa tu plan Max ($999 MXN/mes, todo incluido, sin contrato). Si VELUM le está sirviendo a <strong style="color:#E8EDF5;">${esc(g.nombre)}</strong>, no tienes que hacer nada.`),
+    html: shell(`Tu prueba termina pronto`, [
+      p(`Revisa en tu panel la fecha de fin de prueba y las condiciones de tu suscripción para <strong style="color:#E8EDF5;">${esc(g.nombre)}</strong>. Si quieres continuar o tienes dudas sobre tu plan, te ayudamos antes de que termine la prueba.`),
       p(`Si algo no te convenció, ${wa('Hola! Estoy en mi prueba de VELUM y tengo dudas antes de que termine','cuéntanos qué faltó por WhatsApp')} — a veces es un ajuste de 5 minutos. Y si prefieres cancelar, se hace en un mensaje, sin letras chiquitas.`),
       btn(PANEL_URL, 'Entrar a mi panel →'),
     ].join('')),
@@ -101,16 +101,28 @@ Deno.serve(async (req: Request) => {
       const { error: insErr } = await db.from('velum_trial_emails').insert({ gym_id: g.id, step: s.step });
       if (insErr) { if (insErr.code !== '23505') skipped.push({ gym_id: g.id, reason: insErr.message }); continue; }
       const mail = s.build({ nombre: g.nombre || 'tu gym' });
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/velum-email`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: g.owner_email, subject: mail.subject, html: mail.html }),
-      });
-      if (r.ok) sent.push({ gym_id: g.id, step: s.step });
-      else {
-        // Si el envío falló, liberar el paso para reintentar mañana
-        await db.from('velum_trial_emails').delete().eq('gym_id', g.id).eq('step', s.step);
-        skipped.push({ gym_id: g.id, reason: `email ${r.status}` });
+      try {
+        const r = await fetch(`${SUPABASE_URL}/functions/v1/velum-email`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: g.owner_email, subject: mail.subject, html: mail.html }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const result = await r.json().catch(() => null);
+        if (r.ok && result?.ok === true && typeof result.id === 'string' && result.id.trim()) {
+          sent.push({ gym_id: g.id, step: s.step });
+        } else if (r.ok && result?.ok === false && result.skipped === 'email_not_configured') {
+          // El servicio confirma que no intentó enviar: se puede liberar sin duplicar.
+          const { error: releaseError } = await db.from('velum_trial_emails').delete().eq('gym_id', g.id).eq('step', s.step);
+          skipped.push({ gym_id: g.id, reason: releaseError ? `${s.step}: revisar registro; no se pudo liberar` : `${s.step}: email_not_configured; no enviado` });
+        } else {
+          // Una respuesta incierta no demuestra que el proveedor no aceptó el correo.
+          // Conservar el reclamo evita duplicados; requiere conciliación antes de reintentar.
+          skipped.push({ gym_id: g.id, reason: `${s.step}: revisar entrega (HTTP ${r.status}); reclamo conservado` });
+        }
+      } catch (_) {
+        // Aislar el fallo para continuar con otros gyms, sin repetir un envío incierto.
+        skipped.push({ gym_id: g.id, reason: `${s.step}: revisar entrega; conexión interrumpida; reclamo conservado` });
       }
     }
   }

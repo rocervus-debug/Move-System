@@ -6222,7 +6222,7 @@ async function consultarRetornoPagoAtleta(){
   const limite=setTimeout(()=>controller.abort(),15000);
   try{
     const res=await fetch(EDGE_BASE+'/storefront-order-status?session_id='+encodeURIComponent(intento.sessionId),{
-      method:'GET',headers:{apikey:ANON_KEY},cache:'no-store',signal:controller.signal
+      method:'GET',headers:{apikey:ANON_KEY,'x-portal-token':intento.token},cache:'no-store',signal:controller.signal
     });
     if(res.status!==404 && !res.ok) throw new Error('consulta');
     const orden=res.status===404 ? null : await res.json();

@@ -13,8 +13,8 @@ function setup(name){
  const source=fs.readFileSync(path.join(__dirname,'../supabase/functions',name,'index.ts'),'utf8').replace(/^import .*;$/gm,'');
  const shared=name==='velum-member-subscription'?fs.readFileSync(path.join(__dirname,'../supabase/functions/_shared/panel-session.ts'),'utf8').replace(/^export /gm,''):'';
  vm.runInNewContext(stripTypeScriptTypes(shared+'\n'+source),{
- Deno:{env:{get:k=>['SUPABASE_JWT_SECRET','MOVE_JWT_SECRET'].includes(k)?secret:'fixture'},serve:f=>handler=f},
- createClient:()=>db,crypto:webcrypto,TextEncoder,TextDecoder,atob,btoa,Request,Response,URLSearchParams,console,
+ Deno:{env:{get:k=>['SUPABASE_JWT_SECRET','MOVE_JWT_SECRET'].includes(k)?secret:k==='SITE_URL'?undefined:'fixture'},serve:f=>handler=f},
+ createClient:()=>db,crypto:webcrypto,TextEncoder,TextDecoder,atob,btoa,Request,Response,URL,URLSearchParams,console,
  fetch:async(...args)=>{calls.push(args);throw Error('Stripe no debe alcanzarse');}});
  return {calls,request:(body,gym=1,rol='admin')=>handler(new Request('https://fixture.test',{method:'POST',headers:{Authorization:'Bearer '+token(gym,rol),'Content-Type':'application/json'},body:JSON.stringify(body)}))};
 }

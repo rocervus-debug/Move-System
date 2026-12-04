@@ -121,7 +121,7 @@ async function loadOrder(){
   const gymName = order.gym?.nombre || 'tu gym';
   document.getElementById('paid-icon').hidden = false;
   title.textContent = `Pago confirmado en ${gymName}`;
-  sub.textContent = order.cliente?.portal_link ? 'Tu acceso al portal está listo.' : 'Aquí están los detalles de tu compra.';
+  sub.textContent = order.cliente?.requires_login ? 'Entra con tus datos de atleta para consultar tu plan.' : order.cliente?.portal_link ? 'Tu acceso al portal está listo.' : 'Aquí están los detalles de tu compra.';
   if (order.reserva === 'reservado') sub.textContent = 'Tu lugar para la clase quedó reservado.';
   if (order.reserva === 'sin_cupo') sub.textContent = 'Tu paquete está pagado. La clase ya no tiene lugar disponible. Contacta a recepción para elegir otro horario.';
   if (order.reserva === 'por_verificar') sub.textContent = 'Tu paquete está pagado. Consulta en el portal o en recepción si tu lugar quedó reservado.';
@@ -136,7 +136,7 @@ async function loadOrder(){
   if (order.cliente?.portal_link){
     portalSection = `
       <a href="${esc(order.cliente.portal_link)}" class="btn btn-primary">
-        🔑 Abrir mi portal de atleta
+        ${order.cliente.requires_login ? 'Iniciar sesión en mi portal' : 'Abrir mi portal de atleta'}
       </a>
       ${order.gym?.slug ? `<a href="/g/${encodeURIComponent(order.gym.slug)}" class="btn btn-secondary">Volver al gimnasio</a>` : ''}
     `;
@@ -171,7 +171,7 @@ async function loadOrder(){
     </div>
 
     ${order.cliente?.portal_link ? `<div class="callout">
-      <div class="callout-title">📋 Próximos pasos</div>
+      <div class="callout-title">Próximos pasos</div>
       <ol class="callout-list">
         <li>Abre tu <strong>portal de atleta</strong> con el botón abajo (guárdalo en favoritos)</li>
         <li>Desde ahí podrás <strong>reservar clases</strong> según el horario de ${esc(gymName)}</li>
