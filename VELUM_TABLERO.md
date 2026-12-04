@@ -122,3 +122,8 @@
 - Suite completa pasó119 pruebas antes del cierre de revisión. Cobros manuales conservan cliente_id y operacion_id, reintentos comparan el pago registrado antes de confirmar.
 - Roy eligió mantener eliminación definitiva con confirmación. Implementada transacción por ID/sede, resumen versionado, doble confirmación, control de suscripciones/enlaces pendientes y registro privado para impedir recreación por eventos Stripe repetidos. Staging con rollback y navegador390/1440 aprobados;124 pruebas automatizadas. Publicación autorizada por Roy. Tres migraciones y cuatro funciones Edge aplicadas en producción. Panel en publicación.
 - Aprendizaje. La ficha leía qr_checkins por nombre; ahora asistencia usa cliente_id. Se preservan relaciones históricas únicas durante la transición. Informes agregados antiguos por nombre quedan para siguiente especificación.
+
+### Cierre México — seguimiento 4 dic 2026
+- Preview dedicado READY con frontend apuntando a staging; HTTP200 en atleta/tienda/confirmación. Retornos de pago y visual pendientes; no ejecutar cobros.
+- Trial nurture: corregidos falsos positivos HTTP200, aislamiento de excepciones y mensaje de cargo no verificado. Entregas inciertas quedan para conciliación, sin reenvío automático.
+- 195 pruebas pasan. Cambios locales para revisión; nurture no desplegado ni activado. Resend continúa bloqueando destinatarios externos hasta verificar dominio.

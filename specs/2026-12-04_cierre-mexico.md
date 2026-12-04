@@ -48,3 +48,11 @@ La función de confirmación buscaba sesiones de cargos directos en la cuenta de
 ## Memoria
 
 No usar el git log del checkout padre como estado global. Consultar origin/main, deploy y worktrees recientes. Una referencia de compra acredita la consulta de esa compra, no la identidad de una persona cuyo correo se escribió en checkout. Preservar ese límite en cualquier nuevo recibo o retorno.
+
+## Seguimiento del cierre — 4 dic
+
+- Preview dedicado: https://move-system-g1zj3iiro-rocervus-3604s-projects.vercel.app (dpl_9ULCK3uvpLFS35UXMQy8cqzTFkGd, READY, target preview). Paquete público acotado a atleta, storefront y confirmación, con clave anon de staging validada por role/ref, aviso de pruebas y noindex. No modifica variables ni dominios de producción.
+- Verificación HTTP autenticada: las tres rutas responden 200 y contienen bccfbpwiuyiivrxlmceu; ninguna contiene el ref de producción. No se afirma navegación visual ni ciclo de cobro completo. Los retornos de compra/portal todavía pueden contener myvelum.app desde el backend/configuración: NO ejecutar checkout ni tratar este preview como entorno completo de pagos hasta configurar y verificar los retornos y Stripe test.
+- Seguimiento trial corregido localmente: HTTP200 con ok:false ya no cuenta como envío; requiere ok:true e ID del proveedor. Sin configuración libera exclusivamente el paso de ese gym. Respuestas inciertas, errores y timeouts conservan el reclamo, reportan revisión y permiten seguir con otros gyms, evitando reintentos que podrían duplicar correos. Esto requiere conciliación manual; no implementa una cola automática con estados durables ni garantiza entrega a bandeja.
+- Mensaje de fin de trial ya no promete activación automática de $999 ni dos días restantes sin comprobar el contrato real.
+- 195 pruebas aprobadas (8 nuevas), Deno check, node --check y git diff --check. Evidencia: tests-cierre-seguimiento.log en .context/cierre-mexico. No se desplegó ni activó nurture; Resend y revisión independiente siguen pendientes.
