@@ -1,5 +1,14 @@
 # VELUM — Tablero de seguimiento
 
+## Cierre México · 4 diciembre 2026 · en curso
+
+- SPEC aprobada. Rama `release/cierre-mexico-20261204`, base `origin/main` d54d92a. El checkout padre en 8131556 estaba desactualizado y se preservó. Web pública y siete funciones de cobros comparadas con producción.
+- 187 pruebas aprobadas. Corrección de confirmación Connect, liquidación real, homónimos y protección del token del atleta probada en staging (order-status23); tres órdenes ficticias retiradas tras verificarlas. Producción conserva v15; pendiente autorización de publicación.
+- Candidata 1.0.9/16: APK/AAB y archive iOS generados. Roy confirmó login, Clases, QR y segundo plano en su iPhone. Faltan reserva/cancelación, push, Android físico y publicación.
+- Recibo autorizado a ro.cervus@gmail.com rechazado por Resend403: dominio sin verificar. No llegó y no se cobró. Pendientes Stripe sandbox, CFDI, jornada real, seguimiento trial y tiendas.
+- Evidencia y límites: `specs/2026-12-04_cierre-mexico.md` en la rama de cierre; artefactos en `.context/cierre-mexico/` del workspace padre. El 100% sigue abierto.
+
+
 ## Corte vigente · Recorrido del cliente · 2 diciembre 2026
 
 - [x] SPEC aprobada por Roy: `specs/2026-12-02_recorrido_cliente.md`.
