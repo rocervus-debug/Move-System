@@ -4,7 +4,8 @@ import { cancelPendingCheckout, PendingCheckoutError } from '../_shared/cancel-p
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey' };
-const APP_URL = 'https://myvelum.app';
+// El retorno lo define el entorno del servidor; nunca el cuerpo enviado por el cliente.
+const APP_URL = new URL(Deno.env.get('SITE_URL') || 'https://myvelum.app').origin;
 function json(b: unknown, s = 200){ return new Response(JSON.stringify(b),{status:s,headers:{...CORS,'Content-Type':'application/json'}}); }
 
 function flatten(obj: Record<string, unknown>, prefix = ''): Record<string, string> {

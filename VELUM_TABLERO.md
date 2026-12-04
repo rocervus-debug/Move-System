@@ -127,3 +127,8 @@
 - Preview dedicado READY con frontend apuntando a staging; HTTP200 en atleta/tienda/confirmación. Retornos de pago y visual pendientes; no ejecutar cobros.
 - Trial nurture: corregidos falsos positivos HTTP200, aislamiento de excepciones y mensaje de cargo no verificado. Entregas inciertas quedan para conciliación, sin reenvío automático.
 - 195 pruebas pasan. Cambios locales para revisión; nurture no desplegado ni activado. Resend continúa bloqueando destinatarios externos hasta verificar dominio.
+
+### Cierre México — retornos y Safari
+- Retorno de mensualidades configurable por SITE_URL del servidor, sin aceptar destino del visitante. 198 pruebas pasan; pendiente deploy/configuración de staging.
+- Confirmación visual comprobada en Safari con fixtures locales: pagado/login, sin referencia, vencido y pendiente. No equivale a checkout real ni al ciclo completo de staging.
+- Resend, Stripe test, revisión independiente y pruebas físicas/publicación siguen pendientes.
