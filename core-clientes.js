@@ -2,6 +2,8 @@
 window.CoreClientes=(()=>{
   const normalizar=valor=>String(valor??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const filtros=[['todos','Todos'],['activo','Activos'],['por-vencer','Por vencer'],['vencido','Vencidos'],['sin-plan','Sin plan'],['prospectos','Prospectos']];
+  // Lotes pequeños evitan agotar el límite de ejecución en directorios grandes.
+  const TAMANO_LOTE=25;
   let lectura=0;
   function estado(cliente,rpc,historial,hoy){
     const desconocido={estado:'por-confirmar',label:'Por confirmar',vence:null,dias:null,detalle:'Actualiza para confirmar su plan'};
@@ -22,7 +24,8 @@ window.CoreClientes=(()=>{
     if(reales.some(p=>p.congelado))return {estado:'congelado',label:'Congelado',vence:null,dias:null,detalle:'Revisa su plan en la ficha'};
     const agotado=reales.some(p=>Number(p.clases_totales)>0 && Number(p.clases_usadas||0)>=Number(p.clases_totales) && (!p.vence || p.vence==='—' || p.vence>=hoy));
     const vencido=!agotado && reales.some(p=>p.vence && p.vence!=='—' && p.vence<hoy);
-    return {estado:vencido?'vencido':'sin-plan',label:vencido?'Vencido':'Sin plan',vence:null,dias:null,detalle:agotado?'Clases agotadas':vencido?'Sin cobertura vigente':'Sin plan disponible'};
+    const vence=vencido?reales.filter(p=>p.vence && p.vence!=='—' && p.vence<hoy).map(p=>p.vence).sort().at(-1):null;
+    return {estado:vencido?'vencido':'sin-plan',label:vencido?'Vencido':'Sin plan',vence,dias:null,detalle:agotado?'Clases agotadas':vencido?'Sin cobertura vigente':'Sin plan disponible'};
   }
   function historialCliente(cliente,personas,compras){
     const unico=personas.filter(c=>normalizar(c.nombre)===normalizar(cliente.nombre)).length===1;
@@ -44,8 +47,8 @@ window.CoreClientes=(()=>{
     // histórica sí se contrasta contra el directorio completo para detectar homónimos.
     const elegidos=clienteIds==null?personas:personas.filter(c=>clienteIds.some(id=>String(id)===String(c.id)));
     let parcial=false;
-    for(let pos=0;pos<elegidos.length;pos+=100){
-      const ids=elegidos.slice(pos,pos+100).map(c=>c.id);
+    for(let pos=0;pos<elegidos.length;pos+=TAMANO_LOTE){
+      const ids=elegidos.slice(pos,pos+TAMANO_LOTE).map(c=>c.id);
       try{
         const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:fecha});
         if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
@@ -108,8 +111,8 @@ window.CoreClientes=(()=>{
     root.innerHTML='<p class="clientes-vacio">Consultando planes…</p>';
     const estados={};let fallo=false;
     try{
-      for(let pos=0;pos<personas.length;pos+=100){
-        const ids=personas.slice(pos,pos+100).map(c=>c.id);
+      for(let pos=0;pos<personas.length;pos+=TAMANO_LOTE){
+        const ids=personas.slice(pos,pos+TAMANO_LOTE).map(c=>c.id);
         const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:_hoyMX()});
         if(!vigente())return;
         if(error || !Array.isArray(data)){fallo=true;continue;}
@@ -139,7 +142,7 @@ window.CoreClientes=(()=>{
       const identidad=document.createElement('div');const nombre=document.createElement('strong');nombre.textContent=c.nombre;
       const sub=document.createElement('div');sub.className='cliente-secundario';sub.textContent=(c.numero_cliente!=null?'Socio #'+c.numero_cliente:'Ficha '+c.id)+(c.telefono?' · '+c.telefono:'');identidad.append(nombre,sub);
       const plan=document.createElement('div');plan.className='cliente-plan';plan.textContent=c.detalle;
-      if(c.vence){const fecha=document.createElement('div');fecha.className='cliente-secundario';fecha.textContent=c.dias===0?'Vence hoy':'Vigente hasta '+fmtDate(c.vence);plan.append(fecha);}
+      if(c.vence){const fecha=document.createElement('div');fecha.className='cliente-secundario';fecha.textContent=c.estado==='vencido'?'Venció el '+fmtDate(c.vence):c.dias===0?'Vence hoy':'Vigente hasta '+fmtDate(c.vence);plan.append(fecha);}
       const badge=document.createElement('span');badge.className='cliente-estado cliente-'+c.estado;badge.textContent=c.label;
       const ver=document.createElement('button');ver.type='button';ver.className='btn btn-outline';ver.textContent='Ver ficha';ver.onclick=()=>{if(vigente())openClientePanel(c.nombre,c.id);};
       fila.append(identidad,plan,badge,ver);return fila;

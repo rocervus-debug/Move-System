@@ -113,3 +113,9 @@
 - Suite completa pasó119 pruebas antes del cierre de revisión. Cobros manuales conservan cliente_id y operacion_id, reintentos comparan el pago registrado antes de confirmar.
 - Roy eligió mantener eliminación definitiva con confirmación. Implementada transacción por ID/sede, resumen versionado, doble confirmación, control de suscripciones/enlaces pendientes y registro privado para impedir recreación por eventos Stripe repetidos. Staging con rollback y navegador390/1440 aprobados;124 pruebas automatizadas. Publicación autorizada por Roy. Tres migraciones y cuatro funciones Edge aplicadas en producción. Panel en publicación.
 - Aprendizaje. La ficha leía qr_checkins por nombre; ahora asistencia usa cliente_id. Se preservan relaciones históricas únicas durante la transición. Informes agregados antiguos por nombre quedan para siguiente especificación.
+
+## Soporte Ares Gym — 7 diciembre2026
+- P0 reporte operativo: fechas ocultas en directorio y198 planes por confirmar tras rediseño.
+- Corrección preparada en fix/ares-vencimientos-20261207: mostrar fecha de vencidos y reducir RPC a25 socios/lote.177 pruebas y preview Safari aprobados. Sin escrituras en producción.
+- Fecha omitida confirmada; timeout probable para pendientes, con consultas lentas/límite8s/logs de cancelación. Requiere comprobación en la sesión de Ares tras publicación.
+- Registro: specs/2026-12-07_ares-vencimientos.md. Publicación pendiente de autorización específica de Roy.
