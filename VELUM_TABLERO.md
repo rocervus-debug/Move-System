@@ -119,3 +119,8 @@
 - Corrección preparada en fix/ares-vencimientos-20261207: mostrar fecha de vencidos y reducir RPC a25 socios/lote.177 pruebas y preview Safari aprobados. Sin escrituras en producción.
 - Fecha omitida confirmada; timeout probable para pendientes, con consultas lentas/límite8s/logs de cancelación. Requiere comprobación en la sesión de Ares tras publicación.
 - Registro: specs/2026-12-07_ares-vencimientos.md. Publicación pendiente de autorización específica de Roy.
+
+## Soporte Ares — rendimiento de Clientes · 11 diciembre 2026
+- [x] Spec aprobada por Roy. FORJA: identidades inmediatas, consulta compartida y caché contextual; invalidación en loaders y mutaciones de saldo/congelación. RPC de lectura optimizada con firma y permisos conservados.
+- [x] VERIFY: 63 pruebas Node; equivalencia SQL de los 327 socios reales sin diferencias; fixture local 327 × 3 fechas y claims negativos; preview desktop/móvil; revisión independiente sin hallazgos significativos. SQL actual mediana 1841 ms/lote frente a SELECT propuesto 14.8 ms. Evidencia y límites en `specs/2026-12-11_ares-rendimiento-verificacion.md` de rama fix/ares-rendimiento-20261211.
+- [ ] Esperando Roy: push/PR y autorización explícita de migración + publicación web. Producción intacta; falta verificar allí y confirmar con la clienta. Implementación aislada en `.context/ares-rendimiento/source` para preservar cambios pendientes del checkout padre.
