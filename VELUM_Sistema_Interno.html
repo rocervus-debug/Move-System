@@ -11194,6 +11194,7 @@ async function leerDirectorioCompleto(db,tabla,gym,columna,ascendente,vigente){
 }
 
 async function loadPagosFromSupabase(){
+  window.CoreClientes?.invalidar();
   const gym=MOVE_GYM_ID,user=currentUser,token=user?.jwt;
   const lectura=++lecturasDirectorio.pagos;
   const vigente=()=>lectura===lecturasDirectorio.pagos && gym===MOVE_GYM_ID && user===currentUser && token===currentUser?.jwt;
@@ -11223,6 +11224,7 @@ async function loadPagosFromSupabase(){
 }
 
 async function loadClientesFromSupabase(){
+  window.CoreClientes?.invalidar();
   const gym=MOVE_GYM_ID,user=currentUser,token=user?.jwt;
   const lectura=++lecturasDirectorio.clientes;
   const vigente=()=>lectura===lecturasDirectorio.clientes && gym===MOVE_GYM_ID && user===currentUser && token===currentUser?.jwt;
@@ -23540,6 +23542,7 @@ async function toggleCongelarPago(id, esCongelado){
       .update({congelado:true,congelado_desde:hoy}).eq('id',id);
     if(error){toast('Error al congelar ✕'+(error&&error.message?': '+error.message:''), '✕'); return;}
     p.congelado=true; p.congelado_desde=hoy;
+    window.CoreClientes?.invalidar();
     toast(`Membresía de ${p.cliente} congelada`,'❄️');
   } else {
     // ── Descongelar ──
@@ -23556,6 +23559,7 @@ async function toggleCongelarPago(id, esCongelado){
       .update({congelado:false,congelado_desde:null,dias_congelados:totalCongelados,vence:nuevoVence}).eq('id',id);
     if(error){toast('Error al descongelar ✕'+(error&&error.message?': '+error.message:''), '✕'); return;}
     p.congelado=false; p.congelado_desde=null; p.dias_congelados=totalCongelados; p.vence=nuevoVence;
+    window.CoreClientes?.invalidar();
     toast(`Membresía de ${p.cliente} descongelada — vence ${nuevoStr}`,'☀️');
   }
   renderPagos(); renderClientes(); renderDashboard();
@@ -23693,6 +23697,7 @@ async function descontarClase(id, btn){
     return;
   }
   p.clases_usadas=data.clases_usadas;
+  window.CoreClientes?.invalidar();
   const ahoraRestantes=data.clases_totales-data.clases_usadas;
   if(ahoraRestantes === 0){
     toast(`✓ Última clase de ${p.cliente} usada — paquete agotado`, '◈');

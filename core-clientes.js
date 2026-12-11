@@ -35,33 +35,80 @@ window.CoreClientes=(()=>{
     const homonimo=personas.filter(c=>normalizar(c.nombre)===normalizar(cliente.nombre)).length>1;
     return homonimo && compras.some(p=>p.cliente_id==null && p.notas!=='__sin_pago__' && normalizar(p.cliente)===normalizar(cliente.nombre));
   }
-  // Instantánea común para Inicio y Clientes; un dato incompleto nunca equivale a cero.
-  async function consultar(ctx,lecturaVigente=()=>true,clienteIds=null){
-    const vigente=()=>pagoGymVigente(ctx) && lecturaVigente();
-    const fecha=_hoyMX();
-    const listo=c=>c?.gym===MOVE_GYM_ID && c.user===currentUser && c.token===currentUser?.jwt;
-    if(!vigente() || !listo(contextoClientesInicio) || !listo(contextoPagosInicio))throw Error('Directorio por confirmar');
+  // La instantánea vive sólo en memoria y pertenece a una sesión, sede y revisión.
+  // Buscar o paginar no cancela la lectura compartida ni vuelve a consultar planes.
+  const VIGENCIA_MS=30000;
+  let instantanea=null,revision=0;
+  function invalidar(){revision++;instantanea=null;}
+  function contextoListo(c){
+    return c?.gym===MOVE_GYM_ID && c.user===currentUser && c.token===currentUser?.jwt;
+  }
+  function preparar(ctx){
     const sede=f=>f.gym_id==null || String(f.gym_id)===String(ctx.vista);
-    const personas=clientesDB.filter(sede),compras=pagos.filter(sede),estados={};
-    // Consultar una ficha no exige cargar saldos de todo el gimnasio; la identidad
-    // histórica sí se contrasta contra el directorio completo para detectar homónimos.
-    const elegidos=clienteIds==null?personas:personas.filter(c=>clienteIds.some(id=>String(id)===String(c.id)));
-    let parcial=false;
-    for(let pos=0;pos<elegidos.length;pos+=TAMANO_LOTE){
-      const ids=elegidos.slice(pos,pos+TAMANO_LOTE).map(c=>c.id);
-      try{
-        const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:fecha});
-        if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
-        if(error || !Array.isArray(data)){parcial=true;continue;}
-        for(const row of data)if(ids.some(id=>String(id)===String(row.cliente_id)))estados[row.cliente_id]=row;
-      }catch(error){if(!vigente() || fecha!==_hoyMX())throw error;parcial=true;}
+    const personas=clientesDB.filter(sede),compras=pagos.filter(sede);
+    const nombres=new Map(),historias=new Map(),ambiguos=new Set();
+    for(const c of personas){const n=normalizar(c.nombre);nombres.set(n,[...(nombres.get(n)||[]),String(c.id)]);}
+    for(const p of compras){
+      const n=normalizar(p.cliente),ids=nombres.get(n)||[];
+      if(p.cliente_id==null && ids.length>1 && p.notas!=='__sin_pago__')ambiguos.add(n);
+      const id=p.cliente_id!=null?String(p.cliente_id):ids.length===1?ids[0]:null;
+      if(id!=null){if(!historias.has(id))historias.set(id,[]);historias.get(id).push(p);}
     }
-    if(!vigente() || fecha!==_hoyMX())throw Error('Consulta vencida');
-    const filas=elegidos.map(c=>{
-      const hist=historialCliente(c,personas,compras),homonimo=identidadPendiente(c,personas,compras);
-      return {...c,...estado(c,homonimo?null:estados[c.id],hist,fecha),historial:hist,homonimo};
+    return personas.map(c=>({...c,historial:historias.get(String(c.id))||[],homonimo:ambiguos.has(normalizar(c.nombre))}));
+  }
+
+  function vigente(s){
+    return pagoGymVigente(s.ctx) && s.db===window.supabaseClient && s.revision===revision &&
+      s.fecha===_hoyMX() && s.personas===clientesDB && s.compras===pagos &&
+      s.directorio===contextoClientesInicio && s.pagos===contextoPagosInicio;
+  }
+  function filasConEstado(base,estados,fecha){
+    const pagosListos=contextoListo(contextoPagosInicio);
+    return base.map(c=>({...c,...estado(c,c.homonimo||!pagosListos?null:estados[c.id],c.historial,fecha),
+      ...(c.homonimo?{detalle:'Requiere revisión de identidad'}:{})}));
+  }
+  async function cargar(s,base){
+    const estados={};let fallo=false;
+    for(let pos=0;pos<base.length;pos+=TAMANO_LOTE){
+      if(!vigente(s))throw Error('Consulta vencida');
+      const ids=base.slice(pos,pos+TAMANO_LOTE).map(c=>c.id),permitidos=new Set(ids.map(String));
+      try{
+        const {data,error}=await s.ctx.db.rpc('estado_paquetes_lista',{p_gym:s.ctx.vista,p_cliente_ids:ids,p_fecha:s.fecha});
+        if(!vigente(s))throw Error('Consulta vencida');
+        if(error || !Array.isArray(data)){fallo=true;continue;}
+        for(const row of data)if(permitidos.has(String(row.cliente_id)))estados[row.cliente_id]=row;
+      }catch(error){if(!vigente(s))throw error;fallo=true;}
+    }
+    if(!vigente(s))throw Error('Consulta vencida');
+    const filas=filasConEstado(base,estados,s.fecha);
+    return {filas,fecha:s.fecha,parcial:fallo||filas.some(f=>f.estado==='por-confirmar')};
+  }
+  function nueva(ctx){
+    return {ctx,db:window.supabaseClient,revision,fecha:_hoyMX(),personas:clientesDB,compras:pagos,
+      directorio:contextoClientesInicio,pagos:contextoPagosInicio};
+  }
+  function obtener(ctx){
+    if(!pagoGymVigente(ctx) || !contextoListo(contextoClientesInicio))throw Error('Directorio por confirmar');
+    if(instantanea && vigente(instantanea) && (instantanea.cargando || Date.now()-instantanea.hasta<VIGENCIA_MS))return instantanea;
+    const s=nueva(ctx),base=preparar(ctx);instantanea=s;
+    s.filas=filasConEstado(base,{},s.fecha);s.cargando=true;s.parcial=true;
+    s.promesa=cargar(s,base).then(resultado=>{
+      Object.assign(s,resultado,{cargando:false,hasta:Date.now()});return resultado;
     });
-    return {filas,fecha,parcial:parcial||filas.some(f=>f.estado==='por-confirmar')};
+    return s;
+  }
+  // Las fichas/cobros solicitan una lectura fresca de sus IDs; el directorio y
+  // los indicadores comparten el trabajo completo en curso.
+  async function consultar(ctx,lecturaVigente=()=>true,clienteIds=null){
+    if(!pagoGymVigente(ctx) || !lecturaVigente() || !contextoListo(contextoClientesInicio) || !contextoListo(contextoPagosInicio))throw Error('Directorio por confirmar');
+    let resultado;
+    if(clienteIds==null)resultado=await obtener(ctx).promesa;
+    else{
+      const ids=new Set(clienteIds.map(String));
+      resultado=await cargar(nueva(ctx),preparar(ctx).filter(c=>ids.has(String(c.id))));
+    }
+    if(!pagoGymVigente(ctx) || !lecturaVigente())throw Error('Consulta vencida');
+    return resultado;
   }
   function coincideFiltro(fila,filtro){
     if(filtro==='todos')return true;
@@ -83,7 +130,7 @@ window.CoreClientes=(()=>{
     if(!root || !currentUser || roleBlocksView('clientes'))return;
     const vigente=()=>turno===lectura && pagoGymVigente(ctx) && !roleBlocksView('clientes');
     const deSede=f=>f.gym_id==null || String(f.gym_id)===String(ctx.vista);
-    const personas=clientesDB.filter(deSede),compras=pagos.filter(deSede);
+    const personas=clientesDB.filter(deSede);
     const prospectos=leads.filter(deSede).length;
     if(_cliEstado==='sin-fecha')_cliEstado='sin-plan';
     if(!filtros.some(([id])=>id===_cliEstado) && _cliEstado!=='atender')_cliEstado='todos';
@@ -108,60 +155,62 @@ window.CoreClientes=(()=>{
     if(!contextoClientesInicio || contextoClientesInicio.gym!==MOVE_GYM_ID || contextoClientesInicio.user!==currentUser || contextoClientesInicio.token!==currentUser?.jwt){
       root.replaceChildren();aviso.textContent='No se pudo confirmar el directorio.';reintentar(aviso,true);return;
     }
-    root.innerHTML='<p class="clientes-vacio">Consultando planes…</p>';
-    const estados={};let fallo=false;
-    try{
-      for(let pos=0;pos<personas.length;pos+=TAMANO_LOTE){
-        const ids=personas.slice(pos,pos+TAMANO_LOTE).map(c=>c.id);
-        const {data,error}=await ctx.db.rpc('estado_paquetes_lista',{p_gym:ctx.vista,p_cliente_ids:ids,p_fecha:_hoyMX()});
-        if(!vigente())return;
-        if(error || !Array.isArray(data)){fallo=true;continue;}
-        for(const e of data)if(ids.some(id=>String(id)===String(e.cliente_id)))estados[e.cliente_id]=e;
+    let snapshot;
+    try{snapshot=obtener(ctx);}catch{aviso.textContent='No se pudo confirmar el directorio.';reintentar(aviso,true);return;}
+    // Pintar identidades antes del primer await: la red nunca deja la lista vacía.
+    pintar(snapshot.filas,snapshot.cargando);
+    if(snapshot.cargando){
+      try{await snapshot.promesa;}catch{
+        if(vigente()){root.setAttribute('aria-busy','false');aviso.textContent='La información cambió. Actualiza el directorio.';reintentar(aviso,true);}
+        return;
       }
-    }catch{fallo=true;}
-    if(!vigente())return;
-    const pagosListos=contextoPagosInicio && contextoPagosInicio.gym===MOVE_GYM_ID && contextoPagosInicio.user===currentUser && contextoPagosInicio.token===currentUser?.jwt;
-    const filas=personas.map(c=>{
-      const homonimo=identidadPendiente(c,personas,compras);
-      const hist=historialCliente(c,personas,compras);
-      return {...c,...estado(c,homonimo||!pagosListos?null:estados[c.id],hist,_hoyMX()),...(homonimo?{detalle:'Requiere revisión de identidad'}:{}),homonimo,historial:hist};
-    });
-    const desconocidos=filas.filter(f=>f.estado==='por-confirmar').length;
-    botones(filas,prospectos);
-    if(desconocidos || fallo){
-      const ambiguos=filas.filter(f=>f.homonimo).length;
-      aviso.textContent=[ambiguos?ambiguos+' clientes requieren revisión de identidad.':'',desconocidos>ambiguos?(desconocidos-ambiguos)+' planes por confirmar.':''].filter(Boolean).join(' ');
-      if(fallo||desconocidos>ambiguos)reintentar(aviso);
+      if(!vigente() || !pagoGymVigente(ctx))return;
+      pintar(snapshot.filas,false);
     }
-    document.getElementById('clientes-kpis').textContent=filas.length+' clientes · '+filas.filter(f=>coincideFiltro(f,'activo')).length+' activos';
-    const q=normalizar(document.getElementById('clientes-search').value),digitos=q.replace(/\D/g,'');
-    const lista=filas.filter(f=>coincideFiltro(f,_cliEstado)).filter(f=>!q||normalizar(f.nombre).includes(q)||String(f.numero_cliente)===q.replace(/^#/,'')||(/^[\d+() -]+$/.test(q)&&digitos&&String(f.telefono||'').replace(/\D/g,'').includes(digitos)));
-    const paginas=Math.max(1,Math.ceil(lista.length/50));_cliPage=Math.min(Math.max(0,typeof _cliPage==='number'?_cliPage:0),paginas-1);
-    root.replaceChildren(...lista.slice(_cliPage*50,(_cliPage+1)*50).map(c=>{
-      const fila=document.createElement('article');fila.className='cliente-fila';
-      const identidad=document.createElement('div');const nombre=document.createElement('strong');nombre.textContent=c.nombre;
-      const sub=document.createElement('div');sub.className='cliente-secundario';sub.textContent=(c.numero_cliente!=null?'Socio #'+c.numero_cliente:'Ficha '+c.id)+(c.telefono?' · '+c.telefono:'');identidad.append(nombre,sub);
-      const plan=document.createElement('div');plan.className='cliente-plan';plan.textContent=c.detalle;
-      if(c.vence){const fecha=document.createElement('div');fecha.className='cliente-secundario';fecha.textContent=c.estado==='vencido'?'Venció el '+fmtDate(c.vence):c.dias===0?'Vence hoy':'Vigente hasta '+fmtDate(c.vence);plan.append(fecha);}
-      const badge=document.createElement('span');badge.className='cliente-estado cliente-'+c.estado;badge.textContent=c.label;
-      const ver=document.createElement('button');ver.type='button';ver.className='btn btn-outline';ver.textContent='Ver ficha';ver.onclick=()=>{if(vigente())openClientePanel(c.nombre,c.id);};
-      fila.append(identidad,plan,badge,ver);return fila;
-    }));
-    if(!lista.length){const vacio=document.createElement('p');vacio.className='clientes-vacio';vacio.textContent=personas.length?'No hay clientes que coincidan con este filtro.':'Agrega tu primer cliente para empezar.';root.append(vacio);}
-    if(paginas>1){
-      const pag=document.createElement('div');pag.id='clientes-pagination';pag.className='clientes-paginacion';
-      const texto=document.createElement('span');texto.textContent='Página '+(_cliPage+1)+' de '+paginas+' · '+lista.length+' clientes';
-      for(const [label,delta] of [['Anterior',-1],['Siguiente',1]]){
-        const b=document.createElement('button');b.className='btn btn-outline';b.textContent=label;b.disabled=delta<0?_cliPage===0:_cliPage===paginas-1;
-        b.onclick=()=>{_cliPage+=delta;render();};pag.append(b);
+    function pintar(filas,cargando){
+      root.setAttribute('aria-busy',String(cargando));
+      aviso.replaceChildren();document.getElementById('clientes-pagination')?.remove();
+      const fallo=snapshot.parcial;
+      const desconocidos=filas.filter(f=>f.estado==='por-confirmar').length;
+      botones(cargando||desconocidos?null:filas,prospectos);
+      if(cargando){aviso.textContent='Actualizando planes… Puedes buscar y abrir las fichas.';}
+      else if(desconocidos || fallo){
+        const ambiguos=filas.filter(f=>f.homonimo).length;
+        aviso.textContent=[ambiguos?ambiguos+' clientes requieren revisión de identidad.':'',desconocidos>ambiguos?(desconocidos-ambiguos)+' planes por confirmar.':''].filter(Boolean).join(' ');
+        if(fallo||desconocidos>ambiguos)reintentar(aviso);
       }
-      pag.prepend(texto);root.after(pag);
+      document.getElementById('clientes-kpis').textContent=filas.length+' clientes · '+(cargando?'Planes por confirmar':filas.filter(f=>coincideFiltro(f,'activo')).length+(desconocidos?' activos confirmados · '+desconocidos+' por confirmar':' activos'));
+      const q=normalizar(document.getElementById('clientes-search').value),digitos=q.replace(/\D/g,'');
+      const lista=filas.filter(f=>cargando||coincideFiltro(f,_cliEstado)).filter(f=>!q||normalizar(f.nombre).includes(q)||String(f.numero_cliente)===q.replace(/^#/,'')||(/^[\d+() -]+$/.test(q)&&digitos&&String(f.telefono||'').replace(/\D/g,'').includes(digitos)));
+      if(cargando && _cliEstado!=='todos')aviso.textContent='Actualizando planes… El filtro se aplicará al terminar; mostrando el directorio.';
+      const paginas=Math.max(1,Math.ceil(lista.length/50));_cliPage=Math.min(Math.max(0,typeof _cliPage==='number'?_cliPage:0),paginas-1);
+      root.replaceChildren(...lista.slice(_cliPage*50,(_cliPage+1)*50).map(c=>{
+        const fila=document.createElement('article');fila.className='cliente-fila';
+        const identidad=document.createElement('div');const nombre=document.createElement('strong');nombre.textContent=c.nombre;
+        const sub=document.createElement('div');sub.className='cliente-secundario';sub.textContent=(c.numero_cliente!=null?'Socio #'+c.numero_cliente:'Ficha '+c.id)+(c.telefono?' · '+c.telefono:'');identidad.append(nombre,sub);
+        const plan=document.createElement('div');plan.className='cliente-plan';plan.textContent=cargando?'Consultando plan…':c.detalle;
+        if(c.vence){const fecha=document.createElement('div');fecha.className='cliente-secundario';fecha.textContent=c.estado==='vencido'?'Venció el '+fmtDate(c.vence):c.dias===0?'Vence hoy':'Vigente hasta '+fmtDate(c.vence);plan.append(fecha);}
+        const badge=document.createElement('span');badge.className='cliente-estado cliente-'+c.estado;badge.textContent=c.label;
+        const ver=document.createElement('button');ver.type='button';ver.className='btn btn-outline';ver.textContent='Ver ficha';ver.onclick=()=>{if(vigente())openClientePanel(c.nombre,c.id);};
+        fila.append(identidad,plan,badge,ver);return fila;
+      }));
+      if(!lista.length){const vacio=document.createElement('p');vacio.className='clientes-vacio';vacio.textContent=personas.length?'No hay clientes que coincidan con este filtro.':'Agrega tu primer cliente para empezar.';root.append(vacio);}
+      if(paginas>1){
+        const pag=document.createElement('div');pag.id='clientes-pagination';pag.className='clientes-paginacion';
+        const texto=document.createElement('span');texto.textContent='Página '+(_cliPage+1)+' de '+paginas+' · '+lista.length+' clientes';
+        for(const [label,delta] of [['Anterior',-1],['Siguiente',1]]){
+          const b=document.createElement('button');b.className='btn btn-outline';b.textContent=label;b.disabled=delta<0?_cliPage===0:_cliPage===paginas-1;
+          b.onclick=()=>{_cliPage+=delta;render();};pag.append(b);
+        }
+        pag.prepend(texto);root.after(pag);
+      }
     }
   }
+
   function reintentar(root,directorio=false){
     const b=document.createElement('button');b.className='btn btn-outline btn-sm';b.textContent='Actualizar';
-    b.onclick=async()=>{b.disabled=true;if(directorio)await loadClientesFromSupabase();await loadPagosFromSupabase();await loadLeadsFromSupabase();render();};
+    b.onclick=async()=>{b.disabled=true;invalidar();if(directorio)await loadClientesFromSupabase();await loadPagosFromSupabase();await loadLeadsFromSupabase();render();};
     root.append(' ',b);
   }
-  return {normalizar,estado,historialCliente,identidadPendiente,coincideFiltro,consultar,render};
+  return {normalizar,estado,historialCliente,identidadPendiente,coincideFiltro,consultar,render,invalidar};
 })();
